@@ -44,6 +44,11 @@
   .schema-fractions{margin:12px 0;max-width:38rem}
   .schema-fractions figcaption{font-size:.9rem;margin-bottom:6px}
   .ligne-bande{display:grid;grid-template-columns:2.5rem minmax(0,1fr);align-items:center;gap:8px;margin:6px 0}
+  .schema-calcul .ligne-bande{grid-template-columns:4rem minmax(0,1fr)}
+  .schema-calcul .ligne-bande>span{justify-self:center}
+  .etiquette-fraction{display:inline-flex;align-items:center;gap:3px;font-size:.9rem;white-space:nowrap}
+  .etiquette-fraction .fr{margin:0}
+  .etiquette-fraction .fr>span{padding-inline:1.5px}
   .bande-fraction{display:grid;grid-template-columns:repeat(var(--unites),minmax(0,1fr));height:1.7rem;
                  border:2px solid #364b55;background:#fff;color:#364b55}
   .unite-bande{display:grid;grid-template-columns:repeat(var(--parts),minmax(0,1fr));position:relative}
@@ -103,7 +108,7 @@
 
 <p class="aide">Pour une fraction, saisis le numérateur en haut et le dénominateur en bas. Une fraction égale au résultat est acceptée. Simplifier reste facultatif. Lorsqu’un dénominateur est donné, complète la case du numérateur. Dans une case de saisie, la touche Entrée vérifie la réponse.</p>
 
-<footer class="aide"><span id="version">Version du 5 décembre 2026 · 2026120512</span></footer>
+<footer class="aide"><span id="version">Version du 5 décembre 2026 · 2026120515</span></footer>
 
 <script>
 "use strict";
@@ -191,12 +196,15 @@ function schemaCalculDeuxFractions(a, b, c, d, denominateur, operation, avecRest
     ? `Réunis les parts hachurées des deux bandes (${quantite(haut)} et ${quantite(bas)}).`
     : `Retire ${quantite(bas)} des ${quantite(haut)} hachurées de la première bande.`;
   const reste = denominateur - haut - bas;
-  return `<figure class="schema-fractions">
+  const etiquette = (n, d, converti) => d === denominateur
+    ? fr(n,d)
+    : `${fr(n,d)} = ${fr(converti,denominateur)}`;
+  return `<figure class="schema-fractions schema-calcul">
     <figcaption>Chaque bande compte ${denominateur} parts de même taille.
       En haut, ${decoupage(b,pasHaut)}. En dessous, ${decoupage(d,pasBas)}.
       Les traits épais délimitent les grandes parts. ${geste}</figcaption>
-    <div class="ligne-bande">${fr(haut,denominateur)}${bandeFraction(haut,denominateur,{pasOrigine:pasHaut})}</div>
-    <div class="ligne-bande">${fr(bas,denominateur)}${bandeFraction(bas,denominateur,{pasOrigine:pasBas,secondMotif:avecReste})}</div>
+    <div class="ligne-bande"><span class="etiquette-fraction">${etiquette(a,b,haut)}</span>${bandeFraction(haut,denominateur,{pasOrigine:pasHaut})}</div>
+    <div class="ligne-bande"><span class="etiquette-fraction">${etiquette(c,d,bas)}</span>${bandeFraction(bas,denominateur,{pasOrigine:pasBas,secondMotif:avecReste})}</div>
     ${avecReste ? `<div class="ligne-bande"><span>Tout</span>${bandeFraction(haut,denominateur,{secondNumerateur:bas})}</div>
     <p class="legende-reste">Dans le tout, ${quantite(haut)} du premier groupe puis ${quantite(bas)} du second sont hachurées dans deux sens.
     Le reste est en blanc : ${fr(reste,denominateur)}.</p>` : ""}
