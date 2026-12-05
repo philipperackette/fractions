@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fractions — s'entraîner</title>
+<style>
+  :root{
+    --ink:#1A1814; --inksoft:#3E3A33; --craie:#FAF7F2; --trait:#B9B1A2;
+    --bleu:#1F4A5E; --brique:#8B2E14; --vert:#2F6B3E; --ocre:#7A5410;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--craie);color:var(--ink);
+       font:17px/1.5 "Helvetica Neue",Arial,sans-serif;padding:14px;max-width:980px;margin-inline:auto}
+  h1{font-size:1.15rem;margin:0 0 2px;font-weight:700}
+  .sous{font-size:.88rem;color:var(--inksoft);margin:0 0 12px}
+  .barre{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+  button{font:inherit;font-size:.86rem;min-height:44px;padding:6px 11px;border:2px solid var(--trait);
+         background:#fff;color:var(--ink);border-radius:4px;cursor:pointer}
+  button:hover{border-color:var(--bleu)}
+  button:focus-visible,select:focus-visible{outline:3px solid var(--bleu);outline-offset:3px}
+  button[aria-pressed="true"]{background:var(--bleu);border-color:var(--bleu);color:#fff}
+  .principal{background:var(--bleu);border-color:var(--bleu);color:#fff;font-weight:700}
+  .compteur{display:flex;gap:14px;flex-wrap:wrap;font-size:.9rem;color:var(--inksoft);margin:0 0 10px}
+  .compteur b{color:var(--ink)}
+  .panneau{background:#fff;border:1.5px solid var(--trait);border-radius:6px;padding:16px}
+  .theme{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ocre);font-weight:700;margin:0 0 6px}
+  .consigne{font-size:1.05rem;margin:0 0 14px}
+  .ligne{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:1.25rem;margin:6px 0}
+  .fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px;line-height:1.15}
+  .fr>span:first-child{padding:0 3px}
+  .fr>span:last-child{border-top:2px solid currentColor;padding:0 3px}
+  .fr input{margin:2px 0}
+  input[type=text]{font:inherit;font-size:1.1rem;width:3.6em;padding:3px 4px;border:2px solid var(--trait);
+                   border-radius:4px;text-align:center;background:#fff;color:var(--ink)}
+  input[type=text]:focus{outline:3px solid #9CC3D5;border-color:var(--bleu)}
+  select{font:inherit;font-size:1.15rem;padding:3px 6px;border:2px solid var(--trait);border-radius:4px;background:#fff}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .retour{margin-top:14px;font-size:1rem;min-height:2.4em}
+  .juste{color:var(--vert);font-weight:700}
+  .faux{color:var(--brique);font-weight:700}
+  .methode{margin-top:10px;border-left:4px solid var(--bleu);padding:6px 12px;background:#F2F6F8;font-size:1rem}
+  .methode .ligne{font-size:1.1rem}
+  .aide{font-size:.85rem;color:var(--inksoft);margin-top:14px;line-height:1.45}
+  .sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+
+<h1>Fractions — s'entraîner</h1>
+<p class="sous">Choisis un thème déjà étudié. Calcule au brouillon sans calculatrice, puis saisis ta réponse.</p>
+
+<div class="barre" role="group" aria-label="Choisir un thème">
+  <button data-mode="melange" aria-pressed="true">Tout mélanger</button>
+  <button data-mode="denominateur" aria-pressed="false">Dénominateur donné</button>
+  <button data-mode="comparer" aria-pressed="false">Comparer</button>
+  <button data-mode="entier" aria-pressed="false">Entier + fraction</button>
+  <button data-mode="calcul" aria-pressed="false">Additionner, soustraire</button>
+  <button data-mode="partie" aria-pressed="false">Fraction d'un nombre</button>
+  <button data-mode="probleme" aria-pressed="false">Problème</button>
+</div>
+
+<p class="compteur" aria-live="polite">
+  <span>Réponses justes : <b id="nJuste">0</b> sur <b id="nTotal">0</b></span>
+  <span>Série sans aide : <b id="nSerie">0</b> de suite</span>
+  <span>Objectif : 5 réponses justes de suite sans aide</span>
+</p>
+
+<div class="panneau">
+  <p class="theme" id="theme"></p>
+  <div id="question"></div>
+  <div class="actions">
+    <button class="principal" id="bValider">Vérifier</button>
+    <button id="bMethode">Voir une méthode</button>
+    <button id="bNouveau">Autre question</button>
+  </div>
+  <div class="retour" id="retour" aria-live="polite"></div>
+  <div id="zoneMethode"></div>
+</div>
+
+<p class="aide">Pour une fraction, saisis le numérateur en haut et le dénominateur en bas. Une fraction égale au résultat est acceptée. Simplifier reste facultatif. Lorsqu’un dénominateur est donné, complète la case du numérateur. Dans une case de saisie, la touche Entrée vérifie la réponse.</p>
+
+<footer class="aide"><span id="version">Version du 5 décembre 2026 · 2026120509</span></footer>
+
+<script>
+"use strict";
+// ---------- outils ----------
+const pgcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b];}return a;};
+const ppcm=(a,b)=>a/pgcd(a,b)*b;
+const alea=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const choix=t=>t[Math.floor(Math.random()*t.length)];
+function fr(n, d, numerateurEditable = false) {
+  const libelle = numerateurEditable ? "" : ` role="math" aria-label="${n} sur ${d}"`;
+  return `<span class="fr"${libelle}><span>${n}</span><span>${d}</span></span>`;
+}
+const champ = (id, label, denominateur = false) =>
+  `<input type="text" inputmode="numeric" autocomplete="off" id="${id}" aria-label="${label}"${denominateur ? " data-denominateur" : ""}>`;
+const frChamp = (idn, idd, precision = "") =>
+  `<span class="fr"><span>${champ(idn, "numérateur" + precision)}</span><span>${champ(idd, "dénominateur" + precision, true)}</span></span>`;
+
+function lire(id) {
+  const texte = document.getElementById(id)?.value.trim();
+  if (!texte || !/^\d+$/.test(texte)) return NaN;
+  const valeur = Number(texte);
+  return Number.isSafeInteger(valeur) ? valeur : NaN;
+}
+
+function erreurSaisie() {
+  const zone = document.getElementById("question");
+  const signe = zone.querySelector("select");
+  if (signe && !signe.value) return "Choisis un signe.";
+  for (const champ of zone.querySelectorAll("input")) {
+    const texte = champ.value.trim();
+    if (!texte) return "Complète toutes les cases.";
+    if (!/^\d+$/.test(texte)) return "Saisis un nombre entier positif ou nul, sans virgule.";
+    if (!Number.isSafeInteger(Number(texte))) return "Ce nombre est trop grand. Essaie une écriture plus courte.";
+    if (champ.hasAttribute("data-denominateur") && Number(texte) === 0) {
+      return "Le dénominateur doit être différent de zéro.";
+    }
+  }
+  return null;
+}
+
+const egal = (a, b, c, d) => BigInt(a) * BigInt(d) === BigInt(b) * BigInt(c);
+const irreductible=(n,d)=>{const g=pgcd(n,d);return [n/g,d/g];};
+const parts={2:"demi",3:"tiers",4:"quart",5:"cinquième",6:"sixième",7:"septième",8:"huitième",9:"neuvième",10:"dixième",11:"onzième",12:"douzième"};
+const pluriel=(n,mot)=>n>1&&!/s$/.test(mot)?mot+"s":mot;
+
+// ---------- générateurs ----------
+function qDenominateur(){
+  if(Math.random()<0.7){
+    const b=alea(2,12);let a;do{a=alea(1,2*b);}while(a%b===0);
+    const k=alea(2,Math.max(2,Math.min(8,Math.floor(96/b))));const n=b*k;
+    return {theme:"Écrire une fraction avec un dénominateur donné",
+      html:`<p class="consigne">Compléter pour obtenir une fraction égale.</p>
+        <div class="ligne">${fr(a,b)} = ${fr(champ("r1","numérateur"),n,true)}</div>`,
+      corriger(){const x=lire("r1");if(isNaN(x))return null;
+        if(x===a*k)return {ok:true};
+        if(x===a+(n-b))return {ok:false,msg:`Tu as ajouté ${n-b} au numérateur. Il faut multiplier numérateur et dénominateur par le même nombre.`};
+        return {ok:false};},
+      methode:`<div class="ligne">${n} = ${b} × ${k}, donc ${fr(a,b)} = ${fr(`${a} × ${k}`,`${b} × ${k}`)} = ${fr(a*k,n)}.</div>`};
+  }
+  const b=alea(2,9);let a;do{a=alea(1,2*b);}while(pgcd(a,b)!==1||a%b===0);
+  const k=alea(2,9);
+  return {theme:"Écrire une fraction avec un dénominateur donné",
+    html:`<p class="consigne">Compléter pour obtenir une fraction égale.</p>
+      <div class="ligne">${fr(a*k,b*k)} = ${fr(champ("r1","numérateur"),b,true)}</div>`,
+    corriger(){const x=lire("r1");if(isNaN(x))return null;return {ok:x===a};},
+    methode:`<div class="ligne">${b*k} = ${b} × ${k} et ${a*k} = ${a} × ${k}, donc ${fr(a*k,b*k)} = ${fr(`${a} × ${k}`,`${b} × ${k}`)} = ${fr(a,b)}.</div>`};
+}
+
+function qComparer(){
+  let a,b,c,d;
+  const type=Math.random();
+  if(type<0.15){ // égalité
+    do{b=alea(2,9);a=alea(1,2*b);}while(pgcd(a,b)!==1||a%b===0);
+    const k=alea(2,5);c=a*k;d=b*k;
+  }else if(type<0.55){ // un dénominateur multiple de l'autre
+    b=alea(2,9);const k=alea(2,Math.min(6,Math.floor(48/b)));d=b*k;
+    do{a=alea(1,2*b);c=alea(1,2*d);}while(a*d===c*b||Math.abs(a*d-c*b)>2*d);
+  }else{ // aucun multiple de l'autre
+    do{b=alea(3,12);d=alea(3,12);}while(b===d||b%d===0||d%b===0||ppcm(b,d)>60);
+    do{a=alea(1,2*b);c=alea(1,2*d);}while(a*d===c*b||pgcd(a,b)!==1||pgcd(c,d)!==1||Math.abs(a*d-c*b)*ppcm(b,d)/(b*d)>3);
+  }
+  if(Math.random()<0.5){[a,b,c,d]=[c,d,a,b];}
+  const L=ppcm(b,d);const A=a*L/b,C=c*L/d;
+  const rep=A<C?"<":A>C?">":"=";
+  const conv=(n,m)=>m===L?fr(n,m):`${fr(n,m)} = ${fr(n*L/m,L)}`;
+  return {theme:"Comparer des fractions",
+    html:`<p class="consigne">Choisir le bon signe.</p>
+      <div class="ligne">${fr(a,b)} <select id="r1" aria-label="signe"><option value="">…</option><option>&lt;</option><option>=</option><option>&gt;</option></select> ${fr(c,d)}</div>`,
+    corriger(){const v=document.getElementById("r1").value;if(!v)return null;
+      if(v===rep)return {ok:true};
+      if(rep!=="="&&((a<c&&v==="<")||(a>c&&v===">"))&&b!==d)return {ok:false,msg:"Comparer les numérateurs ne suffit pas quand les dénominateurs sont différents : écris d'abord les deux fractions avec le même dénominateur."};
+      return {ok:false};},
+    methode:`<p>Écrire les deux fractions avec le dénominateur ${L}.</p>
+      <div class="ligne">${conv(a,b)} &nbsp;et&nbsp; ${conv(c,d)}</div>
+      <p>On compare ${A} et ${C} : ${fr(a,b)} ${rep.replace("<","&lt;").replace(">","&gt;")} ${fr(c,d)}.</p>`};
+}
+
+function qEntier(){
+  const q=alea(2,9),e=alea(1,7),r=alea(1,q-1),p=e*q+r;
+  return {theme:"Somme d'un entier et d'une fraction inférieure à 1",
+    html:`<p class="consigne">Écrire sous la forme de la somme d'un entier et d'une fraction positive strictement inférieure à 1.</p>
+      <div class="ligne">${fr(p,q)} = ${champ("rE","entier")} + ${frChamp("rN","rD")}</div>`,
+    corriger(){const E=lire("rE"),N=lire("rN"),D=lire("rD");if([E,N,D].some(isNaN)||D===0)return null;
+      if(N===0)return {ok:false,msg:"La fraction doit être positive : son numérateur ne peut pas être 0 ici."};
+      if(N>=D)return {ok:false,msg:"La fraction doit être strictement inférieure à 1 : son numérateur doit être plus petit que son dénominateur."};
+      if(E===e&&egal(N,D,r,q))return {ok:true};
+      return {ok:false};},
+    methode:`<div class="ligne">${p} = ${e} × ${q} + ${r}, donc ${fr(p,q)} = ${fr(`${e} × ${q}`,q)} + ${fr(r,q)} = ${e} + ${fr(r,q)}.</div>
+      <p>On vérifie que ${fr(r,q)} est inférieure à 1 : ${r} &lt; ${q}.</p>`};
+}
+
+function qCalcul(){
+  const t=Math.random();
+  if(t<0.75){
+    let a,b,c,d;
+    if(t<0.4){b=alea(2,9);d=b*alea(2,Math.min(5,Math.floor(40/b)));}
+    else{do{b=alea(3,12);d=alea(3,12);}while(b===d||b%d===0||d%b===0||ppcm(b,d)>48);}
+    do{a=alea(1,b-1);c=alea(1,d-1);}while(pgcd(a,b)!==1||pgcd(c,d)!==1);
+    if(Math.random()<0.5)[a,b,c,d]=[c,d,a,b];
+    let op=Math.random()<0.5?"+":"−";
+    if(op==="−"&&a*d<=c*b)[a,b,c,d]=[c,d,a,b];
+    const L=ppcm(b,d),A=a*L/b,C=c*L/d,R=op==="+"?A+C:A-C;
+    const [rn,rd]=irreductible(R,L);
+    const conv=(n,m)=>m===L?fr(n,m):fr(`${n} × ${L/m}`,`${m} × ${L/m}`);
+    return {theme:"Additionner ou soustraire des fractions",
+      html:`<p class="consigne">Calculer.</p><div class="ligne">${fr(a,b)} ${op} ${fr(c,d)} = ${frChamp("rN","rD")}</div>`,
+      corriger(){const N=lire("rN"),D=lire("rD");if(isNaN(N)||isNaN(D)||D===0)return null;
+        if(egal(N,D,R,L))return (N===rn&&D===rd)?{ok:true}:{ok:true,msg:`Tu peux encore simplifier : ${fr(N,D)} = ${fr(rn,rd)} (facultatif).`};
+        const s=op==="+"?[a+c,b+d]:[a-c,b-d];
+        if(s[1]>0&&s[0]>=0&&egal(N,D,s[0],s[1]))return {ok:false,msg:`Tu as ${op==="+"?"additionné":"soustrait"} les numérateurs entre eux et les dénominateurs entre eux. Il faut d'abord un même dénominateur.`};
+        if(egal(N,D,a*c,b*d))return {ok:false,msg:"Tu as multiplié les fractions. Ici, on additionne ou on soustrait."};
+        const sansAjuster=op==="+"?a+c:a-c;
+        if(D===L&&N===sansAjuster&&(L!==b||L!==d))return {ok:false,msg:`Quand tu écris une fraction avec le dénominateur ${L}, multiplie son numérateur et son dénominateur par le même nombre.`};
+        return {ok:false};},
+      methode:`<div class="ligne">${fr(a,b)} ${op} ${fr(c,d)} = ${conv(a,b)} ${op} ${conv(c,d)} = ${fr(A,L)} ${op} ${fr(C,L)} = ${fr(R,L)}</div>
+        <p>${L} est un multiple commun de ${b} et ${d}.</p>
+        ${rd!==L?`<p>Simplification facultative. ${fr(R,L)} = ${fr(rn,rd)}.</p>`:""}`};
+  }
+  // trois termes : x/b + y/d − z/f
+  const Ls=[12,18,20,24,30,36];
+  let L,dens,nums,R;
+  do{
+    L=choix(Ls);const div=[];for(let k=2;k<L;k++)if(L%k===0)div.push(k);
+    dens=[choix(div),choix(div),choix(div)];
+    nums=dens.map(m=>{let n;do{n=alea(1,m-1);}while(pgcd(n,m)!==1);return n;});
+    R=nums[0]*L/dens[0]+nums[1]*L/dens[1]-nums[2]*L/dens[2];
+  }while(new Set(dens).size<3||ppcm(ppcm(dens[0],dens[1]),dens[2])!==L||R<=0);
+  const [a,b]=[nums[0],dens[0]],[c,d]=[nums[1],dens[1]],[e,f]=[nums[2],dens[2]];
+  const [rn,rd]=irreductible(R,L);
+  const conv=(n,m)=>m===L?fr(n,m):fr(`${n} × ${L/m}`,`${m} × ${L/m}`);
+  return {theme:"Additionner ou soustraire des fractions",
+    html:`<p class="consigne">Calculer.</p><div class="ligne">${fr(a,b)} + ${fr(c,d)} − ${fr(e,f)} = ${frChamp("rN","rD")}</div>`,
+    corriger(){const N=lire("rN"),D=lire("rD");if(isNaN(N)||isNaN(D)||D===0)return null;
+      if(egal(N,D,R,L))return (N===rn&&D===rd)?{ok:true}:{ok:true,msg:`Tu peux encore simplifier : ${fr(N,D)} = ${fr(rn,rd)} (facultatif).`};
+      if(N===a+c-e&&(D===b+d-f||D===L))return {ok:false,msg:"Commence par écrire les trois fractions avec le même dénominateur, en multipliant chaque numérateur par le même nombre que son dénominateur."};
+      return {ok:false};},
+    methode:`<div class="ligne">${conv(a,b)} + ${conv(c,d)} − ${conv(e,f)}</div>
+      <div class="ligne">= ${fr(a*L/b,L)} + ${fr(c*L/d,L)} − ${fr(e*L/f,L)} = ${fr(R,L)}</div>
+      <p>${L} est un multiple commun de ${b}, ${d} et ${f}.</p>
+      ${rd!==L?`<p>Simplification facultative. ${fr(R,L)} = ${fr(rn,rd)}.</p>`:""}`};
+}
+
+function qPartie(){
+  const b=alea(3,10);let a;do{a=alea(2,b-1);}while(pgcd(a,b)!==1);
+  const q=alea(2,12),N=b*q;
+  const unite=choix(["billes","€","élèves","km","minutes"]);
+  const quantite = nombre => `${nombre}&nbsp;${unite}`;
+  const nom=parts[b];
+  return {theme:"Fraction d'un nombre",
+    html:`<p class="consigne">Calculer.</p><div class="ligne">Les ${fr(a,b)} de ${quantite(N)} = ${champ("r1","résultat")} ${unite}</div>`,
+    corriger(){const x=lire("r1");if(isNaN(x))return null;
+      if(x===a*q)return {ok:true};
+      if(x===q)return {ok:false,msg:`Tu as trouvé une seule part, un ${nom}. Il en faut ${a}.`};
+      return {ok:false};},
+    methode:`<p>Un ${nom} de ${quantite(N)} vaut ${quantite(q)}, car ${b} × ${quantite(q)} = ${quantite(N)}.</p>
+      <p>Donc ${a} ${pluriel(a,nom)} de ${quantite(N)} valent ${a} × ${quantite(q)} = ${quantite(a*q)}.</p>`};
+}
+
+function qProbleme(){
+  const ctx=choix([
+    {enonce:(f1,f2)=>`Dans une classe, ${f1} des élèves viennent à pied et ${f2} viennent à vélo. Les autres viennent en transport en commun.`,
+     q1:"Quelle fraction des élèves vient à pied ou à vélo ?",q2:"Quelle fraction des élèves vient en transport en commun ?"},
+    {enonce:(f1,f2)=>`Dans un jardin, ${f1} de la surface est plantée de légumes et ${f2} est plantée de fleurs. Le reste est en pelouse.`,
+     q1:"Quelle fraction de la surface est plantée de légumes ou de fleurs ?",q2:"Quelle fraction de la surface est en pelouse ?"},
+    {enonce:(f1,f2)=>`Léa a lu ${f1} des pages de son livre lundi et ${f2} mardi. Les autres pages restent à lire.`,
+     q1:"Quelle fraction des pages a-t-elle lue en deux jours ?",q2:"Quelle fraction des pages reste à lire ?"}
+  ]);
+  let a,b,c,d,L,S;
+  do{
+    b=choix([2,3,4,5,6,8]);d=choix([3,4,6,8,9,10,12]);
+    a=alea(1,b-1);c=alea(1,d-1);L=ppcm(b,d);S=a*L/b+c*L/d;
+  }while(b===d||pgcd(a,b)!==1||pgcd(c,d)!==1||L>24||S>=L);
+  const R=L-S;
+  return {theme:"Problème",
+    html:`<p class="consigne">${ctx.enonce(fr(a,b),fr(c,d))}</p>
+      <div class="ligne">1. ${ctx.q1} &nbsp;${frChamp("rN","rD"," de la question 1")}</div>
+      <div class="ligne">2. ${ctx.q2} &nbsp;${frChamp("sN","sD"," de la question 2")}</div>`,
+    corriger(){const N=lire("rN"),D=lire("rD"),M=lire("sN"),E=lire("sD");
+      if([N,D,M,E].some(isNaN)||D===0||E===0)return null;
+      const ok1=egal(N,D,S,L),ok2=egal(M,E,R,L);
+      if(ok1&&ok2)return {ok:true};
+      if(ok1)return {ok:false,msg:`Question 1 juste. Pour la question 2, le tout correspond à 1, c'est-à-dire ${fr(L,L)}.`};
+      if(ok2)return {ok:false,msg:"Question 2 juste. Revois l'addition de la question 1."};
+      return {ok:false};},
+    methode:`<div class="ligne">1. ${fr(a,b)} + ${fr(c,d)} = ${fr(a*L/b,L)} + ${fr(c*L/d,L)} = ${fr(S,L)}</div>
+      <div class="ligne">2. Le tout vaut 1 = ${fr(L,L)}, donc ${fr(L,L)} − ${fr(S,L)} = ${fr(R,L)}</div>`};
+}
+
+// ---------- interface ----------
+const gens={denominateur:qDenominateur,comparer:qComparer,entier:qEntier,calcul:qCalcul,partie:qPartie,probleme:qProbleme};
+let mode="melange",courant=null,repondu=false,vueMethode=false;
+let nJuste=0,nTotal=0,nSerie=0;
+const $=id=>document.getElementById(id);
+
+function nouvelle(placerFocus = false){
+  const g=mode==="melange"?gens[choix(Object.keys(gens))]:gens[mode];
+  courant=g();repondu=false;vueMethode=false;
+  $("theme").textContent=courant.theme;
+  $("question").innerHTML=courant.html;
+  $("retour").innerHTML="";$("zoneMethode").innerHTML="";
+  $("bValider").textContent="Vérifier";
+  $("bNouveau").hidden=false;
+  if(placerFocus) $("question").querySelector("input,select")?.focus();
+}
+function maj(){ $("nJuste").textContent=nJuste;$("nTotal").textContent=nTotal;$("nSerie").textContent=nSerie; }
+function verifier(){
+  if(!courant)return;
+  if(repondu){nouvelle(true);return;}
+  const erreur=erreurSaisie();
+  if(erreur){
+    const message=document.createElement("span");
+    message.className="faux";message.textContent=erreur;
+    $("retour").replaceChildren(message);
+    return;
+  }
+  const r=courant.corriger();
+  if(r===null){$("retour").innerHTML='<span class="faux">Complète toutes les cases avec des nombres entiers.</span>';return;}
+  repondu=true;nTotal++;
+  if(r.ok){
+    nJuste++;
+    nSerie=vueMethode ? 0 : nSerie+1;
+    let t='<span class="juste">Juste.</span>'+(r.msg?' '+r.msg:'');
+    if(vueMethode)t+=' La méthode était affichée. La série sans aide repart à zéro.';
+    if(nSerie===5)t+=' <b>Objectif atteint. Cinq réponses justes de suite sans aide !</b>';
+    $("retour").innerHTML=t;
+  }else{
+    nSerie=0;
+    $("retour").innerHTML='<span class="faux">Réponse incorrecte.</span> '+(r.msg||"Compare ton brouillon avec la méthode ci-dessous.");
+    montrerMethode();
+  }
+  $("question").querySelectorAll("input,select").forEach(e=>e.disabled=true);
+  $("bValider").textContent="Question suivante";
+  $("bNouveau").hidden=true;
+  $("bValider").focus();
+  maj();
+}
+function montrerMethode(){
+  if(!courant)return;
+  if(!repondu) vueMethode=true;
+  $("zoneMethode").innerHTML='<div class="methode">'+courant.methode+'</div>';
+}
+
+document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{
+  mode=b.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));
+  nouvelle(true);
+}));
+$("bValider").addEventListener("click",verifier);
+$("bMethode").addEventListener("click",montrerMethode);
+$("bNouveau").addEventListener("click",()=>nouvelle(true));
+$("question").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.isComposing&&e.target.matches('input[type="text"]')){
+    e.preventDefault();
+    verifier();
+  }
+});
+nouvelle();maj();
+</script>
+</body>
+</html>
