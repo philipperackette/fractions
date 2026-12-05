@@ -41,6 +41,19 @@
   .faux{color:var(--brique);font-weight:700}
   .methode{margin-top:10px;border-left:4px solid var(--bleu);padding:6px 12px;background:#F2F6F8;font-size:1rem}
   .methode .ligne{font-size:1.1rem}
+  .schema-fractions{margin:12px 0;max-width:38rem}
+  .schema-fractions figcaption{font-size:.9rem;margin-bottom:6px}
+  .ligne-bande{display:grid;grid-template-columns:2.5rem minmax(0,1fr);align-items:center;gap:8px;margin:6px 0}
+  .bande-fraction{display:grid;grid-template-columns:repeat(var(--unites),minmax(0,1fr));height:1.7rem;
+                 border:2px solid #364b55;background:#fff;color:#364b55}
+  .unite-bande{display:grid;grid-template-columns:repeat(var(--parts),minmax(0,1fr));position:relative}
+  .unite-bande:not(:last-child)::after{content:"";position:absolute;inset:0 0 0 auto;border-right:2px solid}
+  .part-bande:not(:last-child){border-right:1px solid}
+  .part-hachuree{background:repeating-linear-gradient(135deg,#e1edf0 0 4px,#577987 4px 6px)}
+  @media (forced-colors:active){
+    .bande-fraction{forced-color-adjust:none;background:Canvas;border-color:CanvasText;color:CanvasText}
+    .part-hachuree{background:repeating-linear-gradient(135deg,Canvas 0 4px,CanvasText 4px 6px)}
+  }
   .aide{font-size:.85rem;color:var(--inksoft);margin-top:14px;line-height:1.45}
   .sr{position:absolute;left:-9999px}
 </style>
@@ -80,7 +93,7 @@
 
 <p class="aide">Pour une fraction, saisis le numérateur en haut et le dénominateur en bas. Une fraction égale au résultat est acceptée. Simplifier reste facultatif. Lorsqu’un dénominateur est donné, complète la case du numérateur. Dans une case de saisie, la touche Entrée vérifie la réponse.</p>
 
-<footer class="aide"><span id="version">Version du 5 décembre 2026 · 2026120509</span></footer>
+<footer class="aide"><span id="version">Version du 5 décembre 2026 · 2026120510</span></footer>
 
 <script>
 "use strict";
@@ -126,6 +139,37 @@ const irreductible=(n,d)=>{const g=pgcd(n,d);return [n/g,d/g];};
 const parts={2:"demi",3:"tiers",4:"quart",5:"cinquième",6:"sixième",7:"septième",8:"huitième",9:"neuvième",10:"dixième",11:"onzième",12:"douzième"};
 const pluriel=(n,mot)=>n>1&&!/s$/.test(mot)?mot+"s":mot;
 
+// ---------- bandes de la méthode ----------
+function bandeFraction(numerateur, denominateur, unites = 1) {
+  const cases = Array.from({length: unites}, (_, unite) => {
+    const parts = Array.from({length: denominateur}, (_, part) => {
+      const estHachuree = unite * denominateur + part < numerateur;
+      return `<span class="part-bande${estHachuree ? " part-hachuree" : ""}"></span>`;
+    }).join("");
+    return `<span class="unite-bande">${parts}</span>`;
+  }).join("");
+  return `<div class="bande-fraction" style="--unites:${unites};--parts:${denominateur}" aria-hidden="true">${cases}</div>`;
+}
+
+function schemaDeuxFractions(a, b, c, d, legende = "Chaque unité a la même longueur sur les deux lignes. Les hachures représentent les fractions.") {
+  const unites = Math.ceil(Math.max(a / b, c / d));
+  if (unites * Math.max(b, d) > 24) return "";
+  return `<figure class="schema-fractions">
+    <figcaption>${legende}</figcaption>
+    <div class="ligne-bande">${fr(a,b)}${bandeFraction(a,b,unites)}</div>
+    <div class="ligne-bande">${fr(c,d)}${bandeFraction(c,d,unites)}</div>
+  </figure>`;
+}
+
+function schemaCalculDeuxFractions(a, c, denominateur, operation) {
+  const quantite = n => `${n} ${n === 1 ? "part" : "parts"}`;
+  const geste = operation === "+"
+    ? `Réunis les parts hachurées des deux bandes (${quantite(a)} et ${quantite(c)}).`
+    : `Retire ${quantite(c)} des ${quantite(a)} hachurées de la première bande.`;
+  return schemaDeuxFractions(a,denominateur,c,denominateur,
+    `Chaque bande est partagée en ${denominateur} parts de même taille. ${geste}`);
+}
+
 // ---------- générateurs ----------
 function qDenominateur(){
   if(Math.random()<0.7){
@@ -138,7 +182,7 @@ function qDenominateur(){
         if(x===a*k)return {ok:true};
         if(x===a+(n-b))return {ok:false,msg:`Tu as ajouté ${n-b} au numérateur. Il faut multiplier numérateur et dénominateur par le même nombre.`};
         return {ok:false};},
-      methode:`<div class="ligne">${n} = ${b} × ${k}, donc ${fr(a,b)} = ${fr(`${a} × ${k}`,`${b} × ${k}`)} = ${fr(a*k,n)}.</div>`};
+      methode:`${schemaDeuxFractions(a,b,a*k,n)}<div class="ligne">${n} = ${b} × ${k}, donc ${fr(a,b)} = ${fr(`${a} × ${k}`,`${b} × ${k}`)} = ${fr(a*k,n)}.</div>`};
   }
   const b=alea(2,9);let a;do{a=alea(1,2*b);}while(pgcd(a,b)!==1||a%b===0);
   const k=alea(2,9);
@@ -146,7 +190,7 @@ function qDenominateur(){
     html:`<p class="consigne">Compléter pour obtenir une fraction égale.</p>
       <div class="ligne">${fr(a*k,b*k)} = ${fr(champ("r1","numérateur"),b,true)}</div>`,
     corriger(){const x=lire("r1");if(isNaN(x))return null;return {ok:x===a};},
-    methode:`<div class="ligne">${b*k} = ${b} × ${k} et ${a*k} = ${a} × ${k}, donc ${fr(a*k,b*k)} = ${fr(`${a} × ${k}`,`${b} × ${k}`)} = ${fr(a,b)}.</div>`};
+    methode:`${schemaDeuxFractions(a*k,b*k,a,b)}<div class="ligne">${b*k} = ${b} × ${k} et ${a*k} = ${a} × ${k}, donc ${fr(a*k,b*k)} = ${fr(`${a} × ${k}`,`${b} × ${k}`)} = ${fr(a,b)}.</div>`};
 }
 
 function qComparer(){
@@ -173,13 +217,19 @@ function qComparer(){
       if(v===rep)return {ok:true};
       if(rep!=="="&&((a<c&&v==="<")||(a>c&&v===">"))&&b!==d)return {ok:false,msg:"Comparer les numérateurs ne suffit pas quand les dénominateurs sont différents : écris d'abord les deux fractions avec le même dénominateur."};
       return {ok:false};},
-    methode:`<p>Écrire les deux fractions avec le dénominateur ${L}.</p>
+    methode:`${schemaDeuxFractions(a,b,c,d)}<p>Écrire les deux fractions avec le dénominateur ${L}.</p>
       <div class="ligne">${conv(a,b)} &nbsp;et&nbsp; ${conv(c,d)}</div>
       <p>On compare ${A} et ${C} : ${fr(a,b)} ${rep.replace("<","&lt;").replace(">","&gt;")} ${fr(c,d)}.</p>`};
 }
 
 function qEntier(){
   const q=alea(2,9),e=alea(1,7),r=alea(1,q-1),p=e*q+r;
+  const schema = e + 1 <= 4 && (e + 1) * q <= 24
+    ? `<figure class="schema-fractions">
+        <figcaption>Les hachures couvrent ${e} ${e === 1 ? "unité entière" : "unités entières"} et ${r} ${r === 1 ? "part" : "parts"} sur ${q} dans l’unité suivante.</figcaption>
+        ${bandeFraction(p,q,e+1)}
+      </figure>`
+    : "";
   return {theme:"Somme d'un entier et d'une fraction inférieure à 1",
     html:`<p class="consigne">Écrire sous la forme de la somme d'un entier et d'une fraction positive strictement inférieure à 1.</p>
       <div class="ligne">${fr(p,q)} = ${champ("rE","entier")} + ${frChamp("rN","rD")}</div>`,
@@ -188,7 +238,7 @@ function qEntier(){
       if(N>=D)return {ok:false,msg:"La fraction doit être strictement inférieure à 1 : son numérateur doit être plus petit que son dénominateur."};
       if(E===e&&egal(N,D,r,q))return {ok:true};
       return {ok:false};},
-    methode:`<div class="ligne">${p} = ${e} × ${q} + ${r}, donc ${fr(p,q)} = ${fr(`${e} × ${q}`,q)} + ${fr(r,q)} = ${e} + ${fr(r,q)}.</div>
+    methode:`${schema}<div class="ligne">${p} = ${e} × ${q} + ${r}, donc ${fr(p,q)} = ${fr(`${e} × ${q}`,q)} + ${fr(r,q)} = ${e} + ${fr(r,q)}.</div>
       <p>On vérifie que ${fr(r,q)} est inférieure à 1 : ${r} &lt; ${q}.</p>`};
 }
 
@@ -205,6 +255,7 @@ function qCalcul(){
     const L=ppcm(b,d),A=a*L/b,C=c*L/d,R=op==="+"?A+C:A-C;
     const [rn,rd]=irreductible(R,L);
     const conv=(n,m)=>m===L?fr(n,m):fr(`${n} × ${L/m}`,`${m} × ${L/m}`);
+    const schema = schemaCalculDeuxFractions(A,C,L,op);
     return {theme:"Additionner ou soustraire des fractions",
       html:`<p class="consigne">Calculer.</p><div class="ligne">${fr(a,b)} ${op} ${fr(c,d)} = ${frChamp("rN","rD")}</div>`,
       corriger(){const N=lire("rN"),D=lire("rD");if(isNaN(N)||isNaN(D)||D===0)return null;
@@ -215,7 +266,7 @@ function qCalcul(){
         const sansAjuster=op==="+"?a+c:a-c;
         if(D===L&&N===sansAjuster&&(L!==b||L!==d))return {ok:false,msg:`Quand tu écris une fraction avec le dénominateur ${L}, multiplie son numérateur et son dénominateur par le même nombre.`};
         return {ok:false};},
-      methode:`<div class="ligne">${fr(a,b)} ${op} ${fr(c,d)} = ${conv(a,b)} ${op} ${conv(c,d)} = ${fr(A,L)} ${op} ${fr(C,L)} = ${fr(R,L)}</div>
+      methode:`${schema}<div class="ligne">${fr(a,b)} ${op} ${fr(c,d)} = ${conv(a,b)} ${op} ${conv(c,d)} = ${fr(A,L)} ${op} ${fr(C,L)} = ${fr(R,L)}</div>
         <p>${L} est un multiple commun de ${b} et ${d}.</p>
         ${rd!==L?`<p>Simplification facultative. ${fr(R,L)} = ${fr(rn,rd)}.</p>`:""}`};
   }
@@ -235,7 +286,10 @@ function qCalcul(){
     html:`<p class="consigne">Calculer.</p><div class="ligne">${fr(a,b)} + ${fr(c,d)} − ${fr(e,f)} = ${frChamp("rN","rD")}</div>`,
     corriger(){const N=lire("rN"),D=lire("rD");if(isNaN(N)||isNaN(D)||D===0)return null;
       if(egal(N,D,R,L))return (N===rn&&D===rd)?{ok:true}:{ok:true,msg:`Tu peux encore simplifier : ${fr(N,D)} = ${fr(rn,rd)} (facultatif).`};
-      if(N===a+c-e&&(D===b+d-f||D===L))return {ok:false,msg:"Commence par écrire les trois fractions avec le même dénominateur, en multipliant chaque numérateur par le même nombre que son dénominateur."};
+      const numerateurs = a+c-e;
+      const denominateurs = b+d-f;
+      const calculTermeATerme = numerateurs >= 0 && denominateurs > 0 && egal(N,D,numerateurs,denominateurs);
+      if(calculTermeATerme||(N===numerateurs&&D===L))return {ok:false,msg:"Commence par écrire les trois fractions avec le même dénominateur, en multipliant chaque numérateur par le même nombre que son dénominateur."};
       return {ok:false};},
     methode:`<div class="ligne">${conv(a,b)} + ${conv(c,d)} − ${conv(e,f)}</div>
       <div class="ligne">= ${fr(a*L/b,L)} + ${fr(c*L/d,L)} − ${fr(e*L/f,L)} = ${fr(R,L)}</div>
@@ -255,7 +309,11 @@ function qPartie(){
       if(x===a*q)return {ok:true};
       if(x===q)return {ok:false,msg:`Tu as trouvé une seule part, un ${nom}. Il en faut ${a}.`};
       return {ok:false};},
-    methode:`<p>Un ${nom} de ${quantite(N)} vaut ${quantite(q)}, car ${b} × ${quantite(q)} = ${quantite(N)}.</p>
+    methode:`<figure class="schema-fractions">
+        <figcaption>${b} parts égales de ${quantite(q)} chacune. Les ${a} parts hachurées représentent la quantité cherchée.</figcaption>
+        ${bandeFraction(a,b)}
+      </figure>
+      <p>Un ${nom} de ${quantite(N)} vaut ${quantite(q)}, car ${b} × ${quantite(q)} = ${quantite(N)}.</p>
       <p>Donc ${a} ${pluriel(a,nom)} de ${quantite(N)} valent ${a} × ${quantite(q)} = ${quantite(a*q)}.</p>`};
 }
 
@@ -273,7 +331,7 @@ function qProbleme(){
     b=choix([2,3,4,5,6,8]);d=choix([3,4,6,8,9,10,12]);
     a=alea(1,b-1);c=alea(1,d-1);L=ppcm(b,d);S=a*L/b+c*L/d;
   }while(b===d||pgcd(a,b)!==1||pgcd(c,d)!==1||L>24||S>=L);
-  const R=L-S;
+  const R=L-S,A=a*L/b,C=c*L/d;
   return {theme:"Problème",
     html:`<p class="consigne">${ctx.enonce(fr(a,b),fr(c,d))}</p>
       <div class="ligne">1. ${ctx.q1} &nbsp;${frChamp("rN","rD"," de la question 1")}</div>
@@ -283,10 +341,19 @@ function qProbleme(){
       const ok1=egal(N,D,S,L),ok2=egal(M,E,R,L);
       if(ok1&&ok2)return {ok:true};
       if(ok1)return {ok:false,msg:`Question 1 juste. Pour la question 2, le tout correspond à 1, c'est-à-dire ${fr(L,L)}.`};
-      if(ok2)return {ok:false,msg:"Question 2 juste. Revois l'addition de la question 1."};
-      return {ok:false};},
-    methode:`<div class="ligne">1. ${fr(a,b)} + ${fr(c,d)} = ${fr(a*L/b,L)} + ${fr(c*L/d,L)} = ${fr(S,L)}</div>
-      <div class="ligne">2. Le tout vaut 1 = ${fr(L,L)}, donc ${fr(L,L)} − ${fr(S,L)} = ${fr(R,L)}</div>`};
+      const erreurAddition = egal(N,D,a+c,b+d);
+      const indiceAddition = erreurAddition
+        ? `En question 1, ta réponse correspond à ${fr(a+" + "+c,b+" + "+d)}. Les parts comptées par ${fr(a,b)} et ${fr(c,d)} n’ont pas la même taille. Écris d’abord les deux fractions avec le même dénominateur.`
+        : "";
+      if(ok2)return {ok:false,msg:`Question 2 juste. ${indiceAddition || "Revois l’addition de la question 1."}`};
+      const suiteCoherente = N <= D && egal(M,E,D-N,D);
+      const indiceSuite = suiteCoherente
+        ? "En question 2, le complément à 1 est correct à partir de ta réponse 1. Reprends l’addition de la question 1."
+        : "";
+      return {ok:false,msg:[indiceAddition,indiceSuite].filter(Boolean).join("<br>")};},
+    methode:`${schemaCalculDeuxFractions(A,C,L,"+")}<div class="ligne">1. <span>${fr(a,b)} + ${fr(c,d)}</span> <span>= ${fr(A,L)} + ${fr(C,L)}</span> <span>= ${fr(S,L)}</span></div>
+      <p>2. Le tout vaut 1, soit ${fr(L,L)}.</p>
+      <div class="ligne">${fr(L,L)} − ${fr(S,L)} = ${fr(R,L)}</div>`};
 }
 
 // ---------- interface ----------
