@@ -131,6 +131,18 @@
   @container (width < 2.15rem){.valeur-part{display:none}}
   @container (width < 4.25rem){.valeur-part-longue{display:none}}
   .legende-reste{font-size:.9rem;margin:6px 0}
+  .droite-graduee{display:block;width:100%;max-width:40rem;height:auto;margin:4px 0 10px;color:#364b55;overflow:visible}
+  .droite-graduee text{font:600 16px "Helvetica Neue",Arial,sans-serif;fill:var(--ink)}
+  .droite-graduee .nom-point{fill:var(--bleu);font-size:18px;font-weight:800}
+  .droite-graduee .point{fill:var(--bleu)}
+  .droite-graduee .parcours{stroke:var(--bleu);stroke-width:9;stroke-linecap:butt;opacity:.4}
+  .droite-graduee .lecture{font-size:12.5px;font-weight:600;fill:var(--inksoft)}
+  @media (forced-colors:active){
+    .droite-graduee{forced-color-adjust:none;color:CanvasText}
+    .droite-graduee text,.droite-graduee .nom-point{fill:CanvasText}
+    .droite-graduee .point{fill:Highlight}
+    .droite-graduee .parcours{stroke:Highlight}
+  }
   @media (forced-colors:active){
     .bande-fraction{forced-color-adjust:none;background:Canvas;border-color:CanvasText;color:CanvasText}
     .part-hachuree{background:repeating-linear-gradient(135deg,Canvas 0 4px,CanvasText 4px 6px)}
@@ -146,6 +158,9 @@
     .barre{display:none}
     .theme-mobile{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-weight:700}
     .theme-mobile select{min-width:0;max-width:100%;min-height:44px;font-size:1rem}
+    .droite-graduee text{font-size:27px}
+    .droite-graduee .nom-point{font-size:30px}
+    .droite-graduee .lecture{font-size:19px}
   }
 </style>
 </head>
@@ -159,6 +174,7 @@
 <div class="barre" role="group" aria-label="Choisir un thème">
   <button data-mode="melange" aria-pressed="true">Tout mélanger</button>
   <button data-mode="denominateur" aria-pressed="false">Dénominateur donné</button>
+  <button data-mode="droite" aria-pressed="false">Droite graduée</button>
   <button data-mode="comparer" aria-pressed="false">Comparer</button>
   <button data-mode="entier" aria-pressed="false">Entier + fraction</button>
   <button data-mode="calcul" aria-pressed="false">Additionner, soustraire</button>
@@ -220,7 +236,7 @@
 <p class="aide">Tu commences avec un joker. Il donne la réponse et garde ta série. Les réponses justes sans aide rapportent des points. Gagne des jokers avec les coupes et les objectifs du niveau Défi. Le bonus rapidité est facultatif. Tu as toujours le temps de finir ta question.</p>
 <p class="aide">Pour une fraction, saisis le numérateur en haut et le dénominateur en bas. Une fraction égale au résultat est acceptée. Simplifier reste facultatif. Lorsqu’un dénominateur est donné, complète la case du numérateur. Dans une case de saisie, la touche Entrée vérifie la réponse.</p>
 
-<footer class="aide"><span id="version">Version du 5 décembre 2026 · 2026120522</span></footer>
+<footer class="aide"><span id="version">Version du 7 décembre 2026 · 2026120712</span></footer>
 
 <script>
 "use strict";
@@ -365,6 +381,82 @@ function qDenominateur(niveau = 1){
       return {ok:false};
     },
     methode:`${schemaDeuxFractions(depart,d,resultat,n)}<div class="ligne">${etapes.join(" = ")}</div>`};
+}
+
+// ---------- droite graduée ----------
+// unites : nombre d'unités dessinées ; q : parts par unité ; p : position du point en parts ;
+// etiquettes : entiers écrits sous la droite.
+function droiteGraduee(unites, q, p, nom, {etiquettes, methode = false} = {}) {
+  const largeur = 640, gauche = 28, droite = 612, y = 64;
+  const pas = (droite - gauche) / (unites * q);
+  const x = k => (gauche + k * pas).toFixed(1);
+  const marques = [];
+  for (let k = 0; k <= unites * q; k++) {
+    const entier = k % q === 0;
+    const h = entier ? 15 : 8;
+    marques.push(`<line x1="${x(k)}" y1="${y - h}" x2="${x(k)}" y2="${y + h}" stroke="currentColor" stroke-width="${entier ? 2.5 : 1.5}"/>`);
+    if (entier && etiquettes.includes(k / q)) {
+      marques.push(`<text x="${x(k)}" y="${y + 36}" text-anchor="middle">${k / q}</text>`);
+    }
+  }
+  let lecture = "";
+  if (methode) {
+    const ecrire = unites * q <= 12;
+    for (let k = 1; k <= unites * q; k++) {
+      if (k % q === 0) continue;
+      if (ecrire || k === p) lecture += `<text class="lecture" x="${x(k)}" y="${y - 18}" text-anchor="middle">${k}/${q}</text>`;
+    }
+  }
+  const parcours = methode ? `<line class="parcours" x1="${x(0)}" y1="${y}" x2="${x(p)}" y2="${y}"/>` : "";
+  const hauteurNom = methode ? 42 : 24;
+  return `<svg class="droite-graduee" viewBox="0 0 ${largeur} 112" role="img" aria-label="Droite graduée avec le point ${nom}">
+    ${parcours}
+    <line x1="${gauche - 14}" y1="${y}" x2="${droite + 16}" y2="${y}" stroke="currentColor" stroke-width="2"/>
+    <path d="M${droite + 16} ${y - 6} L${droite + 26} ${y} L${droite + 16} ${y + 6} Z" fill="currentColor"/>
+    ${marques.join("")}
+    ${lecture}
+    <circle class="point" cx="${x(p)}" cy="${y}" r="6"/>
+    <text class="nom-point" x="${x(p)}" y="${y - hauteurNom}" text-anchor="middle">${nom}</text>
+  </svg>`;
+}
+
+function qDroite(niveau = 1){
+  let unites, q, etiquettes;
+  if (niveau === 0) {
+    unites = 1; q = alea(2,10); etiquettes = [0,1];
+  } else if (niveau === 1) {
+    unites = alea(2,3); q = alea(2, unites === 2 ? 8 : 6); etiquettes = Array.from({length: unites + 1}, (_, i) => i);
+  } else {
+    unites = alea(2,3); q = alea(3, unites === 2 ? 8 : 6); etiquettes = [0, unites];
+  }
+  const positions = Array.from({length: unites * q - 1}, (_, i) => i + 1).filter(k => niveau === 0 || k % q !== 0);
+  const p = niveau === 0 ? alea(1, q - 1) : choix(niveau === 1 ? positions : positions.filter(k => k > q));
+  const nom = choix(["A","B","M","P","K"]);
+  const [rn, rd] = irreductible(p, q);
+  const e = Math.floor(p / q), r = p % q;
+  const total = unites * q;
+  const reperage = niveau === 2
+    ? `<p>Entre 0 et ${unites}, il y a ${total} intervalles égaux. Une unité en compte donc ${total} ÷ ${unites} = ${q}.</p>`
+    : `<p>De 0 à 1, l’unité est partagée en ${q} intervalles égaux.</p>`;
+  return {theme:"Lire une fraction sur une droite graduée",reponse:`${nom} : ${fr(p,q)}`,
+    html:`<p class="consigne">Lire l’abscisse du point ${nom}. L’écrire sous forme de fraction.</p>
+      ${droiteGraduee(unites, q, p, nom, {etiquettes})}
+      <div class="ligne">Abscisse de ${nom} : ${frChamp("rN","rD")}</div>`,
+    corriger(){
+      const N=lire("rN"),D=lire("rD");
+      if(isNaN(N)||isNaN(D)||D===0) return null;
+      if(egal(N,D,p,q)) return (N===p&&D===q)||(N===rn&&D===rd)?{ok:true}:{ok:true,msg:`Ta fraction est égale à ${fr(p,q)}.`};
+      if(unites>1&&egal(N,D,p,total)) return {ok:false,msg:`Ton dénominateur compte les intervalles de toute la droite. Le dénominateur compte ceux d’une seule unité, de 0 à 1.`};
+      if(D===q+1||(unites>1&&D===total+1)) return {ok:false,msg:"Compte les intervalles entre deux traits, pas les traits eux-mêmes."};
+      if(D===q&&(N===p+1||N===p-1)) return {ok:false,msg:`Compte les intervalles entre 0 et ${nom}, pas les traits. Le trait 0 ne compte pas.`};
+      if(egal(N,D,q,p)) return {ok:false,msg:"Le numérateur et le dénominateur sont inversés. Le dénominateur compte les intervalles d’une unité."};
+      return {ok:false};
+    },
+    methode:`${droiteGraduee(unites, q, p, nom, {etiquettes, methode:true})}
+      ${reperage}
+      <p>Chaque intervalle représente ${fr(1,q)}. Le point ${nom} est à ${p} ${p===1?"intervalle":"intervalles"} de 0.</p>
+      <div class="ligne">${nom} a pour abscisse ${fr(p,q)}${p>q&&r>0?` = ${e} + ${fr(r,q)}`:""}${rd!==q?` = ${fr(rn,rd)}`:""}.</div>
+      ${rd!==q?"<p>Simplification facultative.</p>":""}`};
 }
 
 function qComparer(niveau = 1){
@@ -570,7 +662,7 @@ function qProbleme(niveau = 1){
 }
 
 // ---------- interface ----------
-const gens={denominateur:qDenominateur,comparer:qComparer,entier:qEntier,calcul:qCalcul,partie:qPartie,probleme:qProbleme};
+const gens={denominateur:qDenominateur,droite:qDroite,comparer:qComparer,entier:qEntier,calcul:qCalcul,partie:qPartie,probleme:qProbleme};
 const nomsNiveaux=["Bases","Entraînement","Défi"];
 const nomsCoupes=["Bronze","Argent","Or"];
 const pointsParNiveau=[10,20,30];
@@ -579,7 +671,7 @@ const pointsBonus=5;
 const taillePalier=5;
 const cleProgression="fractions-progression-v1";
 // Changer cette révision si une graine ne produit plus le même énoncé.
-const revisionTirage=1;
+const revisionTirage=2;
 
 function tirerQuestion(mode,niveau,graine){
   const hasardHabituel=hasard;
@@ -596,6 +688,7 @@ function tirerQuestion(mode,niveau,graine){
 }
 const pistes={
   denominateur:"Cherche un chemin vers le dénominateur demandé. Pour chaque étape, fais la même opération sur les deux termes de la fraction.",
+  droite:"Compte les intervalles d’une unité, de 0 à 1, pour le dénominateur. Compte ensuite les intervalles de 0 au point pour le numérateur.",
   comparer:"Écris les fractions avec des parts de même taille, puis compare les numérateurs.",
   entier:"Cherche combien de groupes entiers tu peux former. Écris les parts qui restent en fraction.",
   calcul:"Cherche un dénominateur commun, puis reprends le calcul des numérateurs.",
