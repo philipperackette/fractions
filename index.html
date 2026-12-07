@@ -98,6 +98,9 @@
   input[type=text]:focus{outline:3px solid #9CC3D5;border-color:var(--bleu)}
   select{font:inherit;font-size:1.15rem;padding:3px 6px;border:2px solid var(--trait);border-radius:4px;background:#fff}
   .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .fractions-nommees{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:1.25rem;margin:6px 0 10px}
+  .fractions-nommees b{color:var(--bleu)}
+  .semblable{color:var(--inksoft);font-weight:600;text-transform:none;letter-spacing:0}
   .retour{margin-top:14px;font-size:1rem;min-height:2.4em}
   .dialogue{width:min(26rem,calc(100% - 24px));padding:20px;border:1px solid var(--trait);
             border-radius:12px;background:#fff;color:var(--ink)}
@@ -179,6 +182,7 @@
   <button data-mode="entier" aria-pressed="false">Entier + fraction</button>
   <button data-mode="calcul" aria-pressed="false">Additionner, soustraire</button>
   <button data-mode="partie" aria-pressed="false">Fraction d'un nombre</button>
+  <button data-mode="quotient" aria-pressed="false">Quotient</button>
   <button data-mode="probleme" aria-pressed="false">Problème</button>
 </div>
 <label class="theme-mobile">Thème <select id="themeMobile"></select></label>
@@ -236,7 +240,7 @@
 <p class="aide">Tu commences avec un joker. Il donne la réponse et garde ta série. Les réponses justes sans aide rapportent des points. Gagne des jokers avec les coupes et les objectifs du niveau Défi. Le bonus rapidité est facultatif. Tu as toujours le temps de finir ta question.</p>
 <p class="aide">Pour une fraction, saisis le numérateur en haut et le dénominateur en bas. Une fraction égale au résultat est acceptée. Simplifier reste facultatif. Lorsqu’un dénominateur est donné, complète la case du numérateur. Dans une case de saisie, la touche Entrée vérifie la réponse.</p>
 
-<footer class="aide"><span id="version">Version du 7 décembre 2026 · 2026120712</span></footer>
+<footer class="aide"><span id="version">Version du 7 décembre 2026 · 2026120714</span></footer>
 
 <script>
 "use strict";
@@ -264,8 +268,9 @@ function lire(id) {
 
 function erreurSaisie() {
   const zone = document.getElementById("question");
-  const signe = zone.querySelector("select");
-  if (signe && !signe.value) return "Choisis un signe.";
+  for (const menu of zone.querySelectorAll("select")) {
+    if (!menu.value) return menu.dataset.manque || "Choisis un signe.";
+  }
   for (const champ of zone.querySelectorAll("input")) {
     const texte = champ.value.trim();
     if (!texte) return "Complète toutes les cases.";
@@ -459,7 +464,50 @@ function qDroite(niveau = 1){
       ${rd!==q?"<p>Simplification facultative.</p>":""}`};
 }
 
+function qRanger(){
+  const triplets=[[2,3,4],[3,4,6],[4,6,8],[3,6,8],[2,5,10],[4,5,10],[3,4,12],[6,8,12],[2,3,8],[3,5,6]];
+  let choisi;
+  for(let essai=0;essai<60;essai++){
+    const ds=[...choix(triplets)];
+    for(let i=ds.length-1;i>0;i--){const j=alea(0,i);[ds[i],ds[j]]=[ds[j],ds[i]];}
+    const ns=ds.map(d=>choix(numerateursPropres(d)));
+    const L=ds.reduce((m,d)=>ppcm(m,d),1);
+    const v=ns.map((n,i)=>n*L/ds[i]);
+    if(new Set(v).size<3) continue;
+    const ordre=[0,1,2].sort((i,j)=>v[i]-v[j]);
+    const parNumerateurs=[0,1,2].sort((i,j)=>ns[i]-ns[j]||v[i]-v[j]).join();
+    const parDenominateurs=[0,1,2].sort((i,j)=>ds[j]-ds[i]||v[i]-v[j]).join();
+    choisi={ds,ns,L,v,ordre};
+    if(ordre.join()!==parNumerateurs&&ordre.join()!==parDenominateurs) break;
+  }
+  const {ds,ns,L,v,ordre}=choisi;
+  const noms=["A","B","C"];
+  const frac=i=>fr(ns[i],ds[i]);
+  const menu=(id,rang)=>`<select id="${id}" aria-label="${rang} fraction" data-manque="Choisis une lettre dans chaque case."><option value="">…</option>${noms.map(n=>`<option>${n}</option>`).join("")}</select>`;
+  const lettres=ordre.map(i=>noms[i]);
+  const conv=i=>ds[i]===L?fr(ns[i],ds[i]):`${fr(ns[i],ds[i])} = ${fr(v[i],L)}`;
+  return {theme:"Comparer des fractions",reponse:`${ordre.map(frac).join(" &lt; ")}`,
+    html:`<p class="consigne">Ranger les trois fractions dans l’ordre croissant.</p>
+      <div class="fractions-nommees">${noms.map((n,i)=>`<span><b>${n}</b> = ${frac(i)}</span>`).join("")}</div>
+      <div class="ligne">${menu("r1","première")} &lt; ${menu("r2","deuxième")} &lt; ${menu("r3","troisième")}</div>`,
+    corriger(){
+      const rep=["r1","r2","r3"].map(id=>document.getElementById(id).value);
+      if(rep.some(x=>!x)) return null;
+      if(new Set(rep).size<3) return {ok:false,msg:"Chaque lettre doit apparaître une seule fois."};
+      if(rep.join()===lettres.join()) return {ok:true};
+      if(rep.join()===[...lettres].reverse().join()) return {ok:false,msg:"C’est l’ordre décroissant. L’ordre croissant va de la plus petite à la plus grande."};
+      const parNum=[0,1,2].sort((i,j)=>ns[i]-ns[j]).map(i=>noms[i]).join();
+      if(rep.join()===parNum) return {ok:false,msg:"Ranger les numérateurs ne suffit pas : les parts n’ont pas la même taille. Écris d’abord les trois fractions avec le même dénominateur."};
+      return {ok:false};
+    },
+    methode:`<p>Écrire les trois fractions avec le dénominateur ${L}, multiple commun de ${ds[0]}, ${ds[1]} et ${ds[2]}.</p>
+      <div class="ligne">${[0,1,2].map(i=>`<b>${noms[i]}</b>&nbsp;: ${conv(i)}`).join(" &nbsp; ")}</div>
+      <p>On range les numérateurs ${ordre.map(i=>v[i]).join(" &lt; ")}.</p>
+      <div class="ligne">${ordre.map(frac).join(" &lt; ")}, soit ${lettres.join(" &lt; ")}.</div>`};
+}
+
 function qComparer(niveau = 1){
+  if (niveau === 2 && hasard() < 0.5) return qRanger();
   let a,b,c,d;
   if (niveau === 0) {
     b = d = alea(3,8);
@@ -618,6 +666,31 @@ function qPartie(niveau = 1){
       ${decompte ? `<p>${decompte}</p>` : ""}${calculFinal}`};
 }
 
+function qQuotient(niveau = 1){
+  const [aMin,aMax,bMax] = [[2,6,10],[3,12,20],[6,15,30]][niveau];
+  const a = alea(aMin,aMax);
+  const possibles = Array.from({length:bMax}, (_,i)=>i+1).filter(b => b % a !== 0);
+  const b = choix(possibles);
+  const avant = niveau === 2 && hasard() < 0.5;
+  const [rn,rd] = irreductible(b,a);
+  const egalite = champ => avant ? `${champ} × ${a} = ${b}` : `${a} × ${champ} = ${b}`;
+  return {theme:"Quotient de deux entiers",reponse:fr(b,a),
+    html:`<p class="consigne">Compléter par une fraction.</p>
+      <div class="ligne">${egalite(frChamp("rN","rD"))}</div>`,
+    corriger(){
+      const N=lire("rN"),D=lire("rD");
+      if(isNaN(N)||isNaN(D)||D===0) return null;
+      if(egal(N,D,b,a)) return (N===b&&D===a)||(N===rn&&D===rd)?{ok:true}:{ok:true,msg:`Ta fraction est égale à ${fr(b,a)}.`};
+      if(egal(N,D,a,b)) return {ok:false,msg:`Le numérateur et le dénominateur sont inversés. Le nombre cherché est le quotient de ${b} par ${a}.`};
+      if(b>a&&egal(N,D,b-a,1)) return {ok:false,msg:"On cherche le nombre par lequel multiplier, pas une différence."};
+      return {ok:false,msg:`Vérifie : ${a} × ${fr(N,D)} = ${fr(a*N,D)}, qui n’est pas égal à ${b}.`};
+    },
+    methode:`<p>Le nombre qui, multiplié par ${a}, donne ${b} est le quotient de ${b} par ${a}. Il s’écrit ${fr(b,a)}.</p>
+      <div class="ligne">${egalite(fr(b,a))}</div>
+      <p>C’est la définition du quotient : ${fr(b,a)} multiplié par ${a} donne ${b}.</p>
+      ${rd!==a?`<p>Simplification facultative. ${fr(b,a)} = ${fr(rn,rd)}.</p>`:""}`};
+}
+
 function qProbleme(niveau = 1){
   const ctx=choix([
     {enonce:(f1,f2)=>`Dans une classe, ${f1} des élèves viennent à pied et ${f2} viennent à vélo. Les autres viennent en transport en commun.`,
@@ -662,7 +735,7 @@ function qProbleme(niveau = 1){
 }
 
 // ---------- interface ----------
-const gens={denominateur:qDenominateur,droite:qDroite,comparer:qComparer,entier:qEntier,calcul:qCalcul,partie:qPartie,probleme:qProbleme};
+const gens={denominateur:qDenominateur,droite:qDroite,comparer:qComparer,entier:qEntier,calcul:qCalcul,partie:qPartie,quotient:qQuotient,probleme:qProbleme};
 const nomsNiveaux=["Bases","Entraînement","Défi"];
 const nomsCoupes=["Bronze","Argent","Or"];
 const pointsParNiveau=[10,20,30];
@@ -671,16 +744,16 @@ const pointsBonus=5;
 const taillePalier=5;
 const cleProgression="fractions-progression-v1";
 // Changer cette révision si une graine ne produit plus le même énoncé.
-const revisionTirage=2;
+const revisionTirage=3;
 
-function tirerQuestion(mode,niveau,graine){
+function tirerQuestion(mode,niveau,graine,themeImpose=null){
   const hasardHabituel=hasard;
   hasard=()=>{
     graine=(Math.imul(graine,1664525)+1013904223)>>>0;
     return graine/2**32;
   };
   try {
-    themeQuestion=mode==="melange"?choix(Object.keys(gens)):mode;
+    themeQuestion=themeImpose&&Object.hasOwn(gens,themeImpose)?themeImpose:mode==="melange"?choix(Object.keys(gens)):mode;
     return gens[themeQuestion](niveau);
   } finally {
     hasard=hasardHabituel;
@@ -693,6 +766,7 @@ const pistes={
   entier:"Cherche combien de groupes entiers tu peux former. Écris les parts qui restent en fraction.",
   calcul:"Cherche un dénominateur commun, puis reprends le calcul des numérateurs.",
   partie:"Calcule la quantité d’une seule part. Regarde ensuite combien de parts la question te demande.",
+  quotient:"Le nombre cherché est le quotient du résultat par le nombre donné. Vérifie en multipliant.",
   probleme:"Repère le tout. Reprends d’abord l’addition, puis calcule ce qui manque pour arriver à 1."
 };
 const $=id=>document.getElementById(id);
@@ -704,7 +778,7 @@ $("themeMobile").replaceChildren(...boutonsTheme.map(b=>new Option(b.textContent
 
 function progressionInitiale(bonusRapide=false){
   return {
-    points:0,justes:0,total:0,jokers:1,bonusRapide,mode:"melange",questionOuverte:null,
+    points:0,justes:0,total:0,jokers:1,bonusRapide,mode:"melange",questionOuverte:null,reprise:null,
     themes:Object.fromEntries(["melange",...Object.keys(gens)].map(nom=>[nom,{niveau:0,serie:0,coupes:[false,false,false]}]))
   };
 }
@@ -715,6 +789,7 @@ function ouvrirProgression(){
     if(!sauvegarde) return initial;
     initial.bonusRapide=sauvegarde.bonusRapide===true;
     if(typeof sauvegarde.mode==="string"&&Object.hasOwn(initial.themes,sauvegarde.mode)) initial.mode=sauvegarde.mode;
+    if(typeof sauvegarde.reprise==="string"&&Object.hasOwn(gens,sauvegarde.reprise)) initial.reprise=sauvegarde.reprise;
     for(const champ of ["points","justes","total","jokers"]){
       if(Number.isSafeInteger(sauvegarde[champ])&&sauvegarde[champ]>=0) initial[champ]=sauvegarde[champ];
     }
@@ -733,6 +808,7 @@ function ouvrirProgression(){
       initial.questionOuverte={
         revision:revisionTirage,mode:question.mode,niveau:question.niveau,graine:question.graine,
         depuis:question.depuis,methode:question.methode===true,
+        theme:typeof question.theme==="string"&&Object.hasOwn(gens,question.theme)?question.theme:null,
         saisie:Array.isArray(question.saisie)?question.saisie.slice(0,4):[]
       };
       if(initial.questionOuverte.methode) progression.serie=0;
@@ -763,13 +839,15 @@ function animer(element,images,duree){
 function nouvelle(placerFocus = false){
   const {mode}=partie;
   const niveau=suivi().niveau;
+  const theme=partie.reprise&&(mode==="melange"||mode===partie.reprise)?partie.reprise:null;
+  partie.reprise=null;
   let graine;
   for(let essai=0;essai<5;essai++){
     graine=Math.floor(Math.random()*2**32);
-    courant=tirerQuestion(mode,niveau,graine);
+    courant=tirerQuestion(mode,niveau,graine,theme);
     if(!recentes.includes(courant.html)) break;
   }
-  partie.questionOuverte={revision:revisionTirage,mode,niveau,graine,depuis:Date.now(),methode:false,saisie:[]};
+  partie.questionOuverte={revision:revisionTirage,mode,niveau,graine,theme,depuis:Date.now(),methode:false,saisie:[]};
   afficherQuestion(placerFocus);
 }
 function afficherQuestion(placerFocus=false){
@@ -779,6 +857,12 @@ function afficherQuestion(placerFocus=false){
   recentes.push(courant.html);
   if(recentes.length>4) recentes.shift();
   $("theme").textContent=courant.theme;
+  if(partie.questionOuverte.theme){
+    const note=document.createElement("span");
+    note.className="semblable";
+    note.textContent=" · question semblable pour appliquer la méthode";
+    $("theme").append(note);
+  }
   $("question").innerHTML=courant.html;
   $("question").querySelectorAll("input,select").forEach((champ,i)=>{
     const valeur=saisie[i];
@@ -875,7 +959,8 @@ function verifier(){
     $("retour").innerHTML=resultatJuste()+(r.msg?" "+r.msg:"");
   } else {
     suivi().serie=0;
-    $("retour").innerHTML='<span class="faux">À reprendre.</span> '+(r.msg||pistes[themeQuestion]);
+    partie.reprise=themeQuestion;
+    $("retour").innerHTML='<span class="faux">À reprendre.</span> '+(r.msg||pistes[themeQuestion])+'<div class="aide-passage">La prochaine question sera du même type.</div>';
     montrerMethode();
   }
   terminerQuestion();
@@ -915,6 +1000,7 @@ function abandonnerQuestion(){
 function changerTheme(nouveau,placerFocus=true){
   if(nouveau===partie.mode) return;
   const interruption=abandonnerQuestion();
+  partie.reprise=null;
   partie.mode=nouveau;
   nouvelle(placerFocus);
   if(interruption) $("retour").textContent="La série du thème précédent repart à zéro.";
@@ -924,6 +1010,7 @@ for(const bouton of boutonsTheme) bouton.addEventListener("click",()=>changerThe
 $("themeMobile").addEventListener("change",()=>changerTheme($("themeMobile").value,false));
 $("niveau").addEventListener("change",()=>{
   suivi().niveau=Number($("niveau").value);
+  partie.reprise=null;
   suivi().serie=0;
   nouvelle();
 });
@@ -972,8 +1059,8 @@ $("question").addEventListener("keydown",e=>{
   }
 });
 if(partie.questionOuverte){
-  const {mode,niveau,graine}=partie.questionOuverte;
-  courant=tirerQuestion(mode,niveau,graine);
+  const {mode,niveau,graine,theme}=partie.questionOuverte;
+  courant=tirerQuestion(mode,niveau,graine,theme);
   afficherQuestion();
 } else {
   nouvelle();
