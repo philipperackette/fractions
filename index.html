@@ -176,14 +176,14 @@
 
 <div class="barre" role="group" aria-label="Choisir un thème">
   <button data-mode="melange" aria-pressed="true">Tout mélanger</button>
-  <button data-mode="entier" aria-pressed="false">Entier + fraction</button>
-  <button data-mode="quotient" aria-pressed="false">Quotient</button>
-  <button data-mode="droite" aria-pressed="false">Droite graduée</button>
   <button data-mode="denominateur" aria-pressed="false">Dénominateur donné</button>
+  <button data-mode="droite" aria-pressed="false">Droite graduée</button>
   <button data-mode="comparer" aria-pressed="false">Comparer</button>
+  <button data-mode="entier" aria-pressed="false">Entier + fraction</button>
   <button data-mode="calcul" aria-pressed="false">Additionner, soustraire</button>
-  <button data-mode="probleme" aria-pressed="false">Problème</button>
   <button data-mode="partie" aria-pressed="false">Fraction d'un nombre</button>
+  <button data-mode="quotient" aria-pressed="false">Quotient</button>
+  <button data-mode="probleme" aria-pressed="false">Problème</button>
 </div>
 <label class="theme-mobile">Thème <select id="themeMobile"></select></label>
 
@@ -240,7 +240,7 @@
 <p class="aide">Tu commences avec un joker. Il donne la réponse et garde ta série. Les réponses justes sans aide rapportent des points. Gagne des jokers avec les coupes et les objectifs du niveau Défi. Le bonus rapidité est facultatif. Tu as toujours le temps de finir ta question.</p>
 <p class="aide">Pour une fraction, saisis le numérateur en haut et le dénominateur en bas. Une fraction égale au résultat est acceptée. Simplifier reste facultatif. Lorsqu’un dénominateur est donné, complète la case du numérateur. Dans une case de saisie, la touche Entrée vérifie la réponse.</p>
 
-<footer class="aide"><span id="version">Version du 7 décembre 2026 · 2026120715</span></footer>
+<footer class="aide"><span id="version">Version du 8 décembre 2026 · 2026120800</span></footer>
 
 <script>
 "use strict";
@@ -941,9 +941,14 @@ function resultatJuste(){
     <div><strong>Coupe ${nom} gagnée&#8239;!</strong><span class="suite-coupe">${suite}</span></div>
   </div>`;
 }
+let instantCorrection=0;
 function verifier(){
   if(!courant)return;
-  if(repondu){nouvelle(true);return;}
+  if(repondu){
+    // Un double appui ou deux Entrée rapides ne doivent pas faire sauter la correction.
+    if(Date.now()-instantCorrection<800) return;
+    nouvelle(true);return;
+  }
   const erreur=erreurSaisie();
   if(erreur){
     const message=document.createElement("span");
@@ -953,7 +958,7 @@ function verifier(){
   }
   const r=courant.corriger();
   if(r===null){$("retour").innerHTML='<span class="faux">Complète toutes les cases avec des nombres entiers.</span>';return;}
-  repondu=true;
+  repondu=true;instantCorrection=Date.now();
   partie.total++;
   if(r.ok){
     $("retour").innerHTML=resultatJuste()+(r.msg?" "+r.msg:"");
@@ -1038,6 +1043,7 @@ $("bMethode").addEventListener("click",montrerMethode);
 $("bJoker").addEventListener("click",()=>{
   if(!courant||repondu||vueMethode||partie.jokers===0) return;
   partie.jokers--;
+  instantCorrection=Date.now();
   $("retour").innerHTML='<div class="gain">Joker utilisé. Ta série est conservée.</div><div class="ligne"><b>Réponse</b> '+courant.reponse+'</div>';
   terminerQuestion();
   montrerMethode();
