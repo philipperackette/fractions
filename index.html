@@ -249,7 +249,7 @@
 <dialog class="dialogue" id="dialogueRepartir" aria-labelledby="titreRepartir" aria-describedby="effetRepartir">
   <form method="dialog">
     <h2 id="titreRepartir">Repartir de zéro&nbsp;?</h2>
-    <p id="effetRepartir">Tes points, tes séries, tes coupes et tes étoiles seront effacés dans tous les thèmes. Tu recommenceras avec un joker. Ton carnet de surprises est conservé.</p>
+    <p id="effetRepartir">Tes points, tes séries, tes coupes et tes étoiles seront effacés dans tous les thèmes. Tu recommenceras avec un joker. Ton carnet de surprises sera vidé aussi.</p>
     <div class="actions">
       <button value="annuler" autofocus>Annuler</button>
       <button class="b-effacer" value="effacer">Effacer ma progression</button>
@@ -259,7 +259,7 @@
 <p class="aide">Tu commences avec un joker. Il donne la réponse et garde ta série. Les réponses justes sans aide rapportent des points. Gagne des jokers avec les coupes et les étoiles d’or. Après la coupe Or, chaque série de 10, 15, 20… bonnes réponses sans aide au niveau Défi rapporte une étoile d’or, et un joker si tu en as moins de 3. Des surprises arrivent au fil des bonnes réponses, et chaque étoile d’or en apporte une. Le bonus rapidité est facultatif. Tu as toujours le temps de finir ta question.</p>
 <p class="aide">Pour une fraction, saisis le numérateur en haut et le dénominateur en bas. Une fraction égale au résultat est acceptée. Simplifier reste facultatif. Lorsqu’un dénominateur est donné, complète la case du numérateur. Dans une case de saisie, la touche Entrée vérifie la réponse.</p>
 
-<footer class="aide"><span id="version">Version du 8 décembre 2026 · 2026120813</span></footer>
+<footer class="aide"><span id="version">Version du 8 décembre 2026 · 2026120818</span></footer>
 
 <script>
 "use strict";
@@ -1630,8 +1630,7 @@ $("bRepartir").addEventListener("click",()=>{
 });
 dialogueRepartir.addEventListener("close",()=>{
   if(dialogueRepartir.returnValue==="effacer"){
-    const {carnet}=partie;
-    Object.assign(partie,progressionInitiale(partie.bonusRapide),{carnet});
+    Object.assign(partie,progressionInitiale(partie.bonusRapide));
     nouvelle();
     $("retour").textContent="Tu repars de zéro.";
     $("theme").focus();
