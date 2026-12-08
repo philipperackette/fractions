@@ -35,6 +35,9 @@
   progress::-webkit-progress-bar{background:#E9E1F7;border-radius:20px}
   progress::-webkit-progress-value{background:linear-gradient(90deg,#6540B8,#8750CE);border-radius:20px;transition:width .25s ease}
   progress::-moz-progress-bar{background:#6540B8;border-radius:20px}
+  .titre-coupes{grid-column:1/-1;margin:0 0 -4px;font-size:.84rem;color:var(--inksoft)}
+  .titre-coupes b{color:var(--ink)}
+  .medailles{letter-spacing:-.1em;margin-left:2px}
   .coupes{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1;margin:0;padding:0;list-style:none}
   .coupe{padding:3px 9px;border:1px dashed var(--trait);border-radius:20px;color:var(--inksoft);font-size:.84rem}
   .coupe.gagnee{border-style:solid;border-color:currentColor;font-weight:750}
@@ -217,7 +220,8 @@
     <div class="titre-serie"><span id="libelle-serie">Série sans aide</span><span><b id="nSerie">0</b> / <span id="nObjectif">5</span></span></div>
     <progress id="progression" aria-labelledby="libelle-serie" max="5" value="0"></progress>
   </div>
-  <ul class="coupes" aria-label="Coupes du thème">
+  <p class="titre-coupes" id="titreCoupes">Coupes du thème <b id="nomThemeCoupes">Tout mélanger</b></p>
+  <ul class="coupes" aria-labelledby="titreCoupes">
     <li class="coupe" data-coupe="0"><span class="icone-coupe" aria-hidden="true">🏆</span> Bronze<span class="etat-coupe sr"> à gagner</span></li>
     <li class="coupe" data-coupe="1"><span class="icone-coupe" aria-hidden="true">🏆</span> Argent<span class="etat-coupe sr"> à gagner</span></li>
     <li class="coupe" data-coupe="2"><span class="icone-coupe" aria-hidden="true">🏆</span> Or<span class="etat-coupe sr"> à gagner</span></li>
@@ -257,9 +261,10 @@
   </form>
 </dialog>
 <p class="aide">Tu commences avec un joker. Il donne la réponse et garde ta série. Les réponses justes sans aide rapportent des points. Gagne des jokers avec les coupes et les étoiles d’or. Après la coupe Or, chaque série de 10, 15, 20… bonnes réponses sans aide au niveau Défi rapporte une étoile d’or, et un joker si tu en as moins de 3. Des surprises arrivent au fil des bonnes réponses, et chaque étoile d’or en apporte une. Le bonus rapidité est facultatif. Tu as toujours le temps de finir ta question.</p>
+<p class="aide">Chaque thème a son niveau, sa série et ses trois coupes ; « Tout mélanger » a aussi les siens. Les médailles 🥉🥈🥇 à côté d’un thème montrent les coupes déjà gagnées, et ⭐ les étoiles d’or.</p>
 <p class="aide">Pour une fraction, saisis le numérateur en haut et le dénominateur en bas. Une fraction égale au résultat est acceptée. Simplifier reste facultatif. Lorsqu’un dénominateur est donné, complète la case du numérateur. Dans une case de saisie, la touche Entrée vérifie la réponse.</p>
 
-<footer class="aide"><span id="version">Version du 8 décembre 2026 · 2026120818</span></footer>
+<footer class="aide"><span id="version">Version du 8 décembre 2026 · 2026120819</span></footer>
 
 <script>
 "use strict";
@@ -1308,6 +1313,9 @@ const recentes=[];
 const coupes=[...document.querySelectorAll("[data-coupe]")];
 const boutonsTheme=[...document.querySelectorAll("[data-mode]")];
 $("themeMobile").replaceChildren(...boutonsTheme.map(b=>new Option(b.textContent,b.dataset.mode)));
+const libelles=Object.fromEntries(boutonsTheme.map(b=>[b.dataset.mode,b.textContent]));
+const medailles=["🥉","🥈","🥇"];
+const motEtoile=n=>`${n} ${n>1?"étoiles":"étoile"} d’or`;
 
 function progressionInitiale(bonusRapide=false){
   return {
@@ -1429,6 +1437,18 @@ function afficherQuestion(placerFocus=false){
 }
 function maj(){
   const {niveau,serie,coupes:gagnees,etoiles}=suivi();
+  for(const bouton of boutonsTheme){
+    const {coupes:gagne,etoiles:e}=partie.themes[bouton.dataset.mode];
+    const m=gagne.map((g,i)=>g?medailles[i]:"").join("")+(e?`⭐${e}`:"");
+    const lu=gagne.map((g,i)=>g?nomsCoupes[i]:"").filter(Boolean).join(", ")+(e?`, ${motEtoile(e)}`:"");
+    bouton.innerHTML=libelles[bouton.dataset.mode]+(m?` <span class="medailles" aria-label="coupes gagnées : ${lu}">${m}</span>`:"");
+  }
+  for(const option of $("themeMobile").options){
+    const {coupes:gagne,etoiles:e}=partie.themes[option.value];
+    const m=gagne.map((g,i)=>g?medailles[i]:"").join("")+(e?`⭐${e}`:"");
+    option.textContent=(m?m+" ":"")+libelles[option.value]; // médailles devant : visibles même si le nom est coupé
+  }
+  $("nomThemeCoupes").textContent=libelles[partie.mode];
   $("themeMobile").value=partie.mode;
   for(const bouton of boutonsTheme) bouton.setAttribute("aria-pressed",String(bouton.dataset.mode===partie.mode));
   $("niveau").value=niveau;
@@ -1528,13 +1548,13 @@ function resultatJusteSansSurprise(){
   animer($("progression"),[{opacity:.64},{opacity:1}],330);
   if(etoile) return texte+`<div class="palier celebration-coupe celebration-etoile" data-coupe-gagnee="Or">
     <span class="coupe-animee" aria-hidden="true">⭐</span>
-    <div><strong>Étoile d’or gagnée&#8239;!</strong><span class="suite-coupe">${serieAtteinte} bonnes réponses de suite sans aide au niveau Défi. Tu as ${s.etoiles} ${s.etoiles>1?"étoiles":"étoile"} d’or dans ce thème. ${suite} Une surprise t’attend dessous.</span></div>
+    <div><strong>Étoile d’or gagnée&#8239;!</strong><span class="suite-coupe">Thème « ${libelles[partie.mode]} ». ${serieAtteinte} bonnes réponses de suite sans aide au niveau Défi. Tu as ${s.etoiles} ${s.etoiles>1?"étoiles":"étoile"} d’or dans ce thème. ${suite} Une surprise t’attend dessous.</span></div>
   </div>`;
   if(!coupeNouvelle) return texte+`<div class="palier">${serieAtteinte} bonnes réponses de suite sans aide ! ${suite}</div>`;
   const nom=nomsCoupes[niveau];
   return texte+`<div class="palier celebration-coupe" data-coupe-gagnee="${nom}">
     <span class="coupe-animee" aria-hidden="true">🏆</span>
-    <div><strong>Coupe ${nom} gagnée&#8239;!</strong><span class="suite-coupe">${suite}</span></div>
+    <div><strong>Coupe ${nom} gagnée&#8239;!</strong><span class="suite-coupe">Thème « ${libelles[partie.mode]} ». ${suite}</span></div>
   </div>`;
 }
 let instantCorrection=0;
