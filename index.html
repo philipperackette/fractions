@@ -44,6 +44,19 @@
   .coupe:not(.gagnee) .icone-coupe{filter:grayscale(1);opacity:.64}
   .coupe.etoiles.gagnee{color:#6D4A06;background:#FFF0CB}
   .ligne.ligne-probleme{font-size:1.08rem}
+  .surprise{margin-top:12px;padding:10px 12px;border:1.5px dashed var(--bleu);border-radius:12px;background:#EFEAFB;color:var(--ink);
+            animation:arrivee-surprise .5s ease-out both}
+  .surprise p{margin:.3em 0}
+  .titre-surprise{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;font-weight:750;color:var(--bleu)}
+  .note-carnet{font-size:.84rem;color:var(--inksoft)}
+  .surprise details,.carnet details{margin:.2em 0}
+  .surprise summary,.carnet summary{cursor:pointer;font-weight:650;color:var(--bleu);min-height:32px;display:list-item}
+  @keyframes arrivee-surprise{0%{opacity:0;transform:scale(.96)}100%{opacity:1;transform:scale(1)}}
+  @media(prefers-reduced-motion:reduce){.surprise{animation:none}}
+  .carnet{margin:10px 0 0;font-size:.95rem}
+  .carnet>summary{font-size:.92rem}
+  .carnet ul{list-style:none;margin:8px 0 0;padding:0}
+  .carnet li{padding:8px 0;border-top:1px solid var(--trait);line-height:1.45}
   .ligne select{max-width:100%}
   .egalite{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
   .gain{white-space:nowrap;color:var(--bleu);font-weight:750}
@@ -232,20 +245,21 @@
   <label class="option-rapidite"><input id="bonusRapide" type="checkbox"> Bonus rapidité (+5)</label>
   <button type="button" id="bRepartir" aria-haspopup="dialog">Repartir de zéro</button>
 </div>
+<details class="carnet" id="carnet"><summary><span aria-hidden="true">🎁</span> Mon carnet de surprises : <b id="nCarnet">0</b> / <span id="totalCarnet"></span></summary><ul id="listeCarnet"></ul></details>
 <dialog class="dialogue" id="dialogueRepartir" aria-labelledby="titreRepartir" aria-describedby="effetRepartir">
   <form method="dialog">
     <h2 id="titreRepartir">Repartir de zéro&nbsp;?</h2>
-    <p id="effetRepartir">Tes points, tes séries, tes coupes et tes étoiles seront effacés dans tous les thèmes. Tu recommenceras avec un joker.</p>
+    <p id="effetRepartir">Tes points, tes séries, tes coupes et tes étoiles seront effacés dans tous les thèmes. Tu recommenceras avec un joker. Ton carnet de surprises est conservé.</p>
     <div class="actions">
       <button value="annuler" autofocus>Annuler</button>
       <button class="b-effacer" value="effacer">Effacer ma progression</button>
     </div>
   </form>
 </dialog>
-<p class="aide">Tu commences avec un joker. Il donne la réponse et garde ta série. Les réponses justes sans aide rapportent des points. Gagne des jokers avec les coupes et les étoiles d’or. Après la coupe Or, chaque série de 10, 15, 20… bonnes réponses sans aide au niveau Défi rapporte une étoile d’or, et un joker si tu en as moins de 3. Le bonus rapidité est facultatif. Tu as toujours le temps de finir ta question.</p>
+<p class="aide">Tu commences avec un joker. Il donne la réponse et garde ta série. Les réponses justes sans aide rapportent des points. Gagne des jokers avec les coupes et les étoiles d’or. Après la coupe Or, chaque série de 10, 15, 20… bonnes réponses sans aide au niveau Défi rapporte une étoile d’or, et un joker si tu en as moins de 3. Des surprises arrivent au fil des bonnes réponses, et chaque étoile d’or en apporte une. Le bonus rapidité est facultatif. Tu as toujours le temps de finir ta question.</p>
 <p class="aide">Pour une fraction, saisis le numérateur en haut et le dénominateur en bas. Une fraction égale au résultat est acceptée. Simplifier reste facultatif. Lorsqu’un dénominateur est donné, complète la case du numérateur. Dans une case de saisie, la touche Entrée vérifie la réponse.</p>
 
-<footer class="aide"><span id="version">Version du 8 décembre 2026 · 2026120812</span></footer>
+<footer class="aide"><span id="version">Version du 8 décembre 2026 · 2026120813</span></footer>
 
 <script>
 "use strict";
@@ -1224,6 +1238,46 @@ const cleProgression="fractions-progression-v1";
 // d'un autre thème est retrouvée à l'identique.
 const revisionTirage=4;
 const jokersMaxEtoiles=3;
+const seuilSurpriseGarantie=6, chanceSurprise=1/6;
+// ---------- surprises communes (blagues, « Le savais-tu ? », énigmes) ----------
+// {id, type:"blague"|"savais"|"enigme", themes:[ids]|null, texte, reponse?}
+const SURPRISES_COMMUNES=[
+  {id:"c-devoirs",type:"blague",texte:"— Papa, tu peux m’aider pour mes devoirs de maths ? — Non, ce ne serait pas juste. — Je sais, mais essaie quand même !"},
+  {id:"c-sante",type:"blague",texte:"Pourquoi les maths sont-elles bonnes pour la santé ? Parce qu’on y fait beaucoup d’exercices !"},
+  {id:"c-livre",type:"blague",texte:"Pourquoi le livre de maths est-il triste ? Parce qu’il a trop de problèmes."},
+  {id:"c-zero-huit",type:"blague",texte:"Que dit le 0 au 8 ? « Oh, la belle ceinture ! »"},
+  {id:"c-egal",type:"savais",texte:"Le signe = a été inventé en 1557 par le Gallois Robert Recorde. Il a choisi deux traits parallèles de même longueur, « parce que deux choses ne peuvent pas être plus égales »."},
+  {id:"c-zero",type:"savais",texte:"Les mots « zéro » et « chiffre » viennent tous les deux du même mot arabe, <i>ṣifr</i>, qui veut dire « vide »."},
+  {id:"c-fois",type:"savais",texte:"Le signe × de la multiplication a été popularisé en 1631 par le mathématicien anglais William Oughtred."},
+  {id:"c-erreur",type:"savais",texte:"Se tromper puis comprendre son erreur est une très bonne façon d’apprendre. C’est pour cela qu’après une erreur, l’applet te propose une question du même type."},
+  {id:"c-escargot",type:"enigme",texte:"Un escargot est au fond d’un puits de 10 m. Chaque jour, il monte de 3 m ; chaque nuit, il redescend de 2 m. Au bout de combien de jours sort-il du puits ?",reponse:"Le 8<sup>e</sup> jour. Au matin du 8<sup>e</sup> jour, il est à 7 m ; il monte de 3 m et atteint le bord avant de redescendre."},
+  {id:"c-soustraire",type:"enigme",texte:"Combien de fois peut-on soustraire 5 de 25 ?",reponse:"Une seule fois : après, on ne soustrait plus 5 de 25, mais 5 de 20 !"},
+  {id:"c-deux-chiffres",type:"enigme",texte:"Je suis un nombre à deux chiffres. Mon chiffre des dizaines est le double de mon chiffre des unités, et la somme de mes chiffres est 9. Qui suis-je ?",reponse:"63 : 6 est le double de 3, et 6 + 3 = 9."},
+  {id:"c-comble",type:"blague",texte:"Quel est le comble pour un professeur de mathématiques ? Avoir des problèmes à la maison… et ne pas pouvoir les mettre en équation !"},
+];
+const SURPRISES_APPLET=[
+  {id:"f-mot",type:"savais",themes:["partie","denominateur"],texte:"Le mot « fraction » vient du latin <i>fractio</i>, « action de briser » : une fraction, c’est un tout « brisé » en parts égales."},
+  {id:"f-noms",type:"savais",themes:["denominateur","droite"],texte:"« Dénominateur » vient du latin <i>denominare</i>, « nommer » : il donne le nom des parts (des tiers, des quarts…). « Numérateur » vient de <i>numerare</i>, « compter » : il compte ces parts."},
+  {id:"f-egypte",type:"savais",themes:["calcul","denominateur"],texte:"Dans l’Égypte ancienne, on écrivait presque toutes les fractions comme des sommes de fractions de numérateur 1, toutes différentes (seule 2/3, et parfois 3/4, avait son propre signe). Par exemple, 5/6 s’écrivait 1/2 + 1/3."},
+  {id:"f-barre",type:"savais",themes:["calcul","comparer"],texte:"La barre de fraction a été utilisée par des mathématiciens arabes au XII<sup>e</sup> siècle. L’Italien Fibonacci l’a fait connaître en Europe en 1202, dans son <i>Livre du calcul</i>."},
+  {id:"f-musique",type:"savais",themes:["calcul","entier"],texte:"En musique, une blanche dure la moitié d’une ronde, et une noire le quart. Une blanche et deux noires remplissent une ronde : 1/2 + 1/4 + 1/4 = 1."},
+  {id:"f-heure",type:"savais",themes:["partie","probleme"],texte:"Un quart d’heure, c’est 1/4 de 60 minutes, soit 15 minutes. Trois quarts d’heure, c’est donc 3 × 15 = 45 minutes."},
+  {id:"f-pour-cent",type:"savais",themes:["probleme"],texte:"« Pour cent » veut dire « sur cent » : 25 % = 25/100 = 1/4. Un quart de la classe, c’est 25 % de la classe."},
+  {id:"f-recette",type:"savais",themes:["entier"],texte:"Dans les recettes anglaises, on lit souvent « 1 ½ cup » : un entier et une fraction inférieure à 1, comme quand tu écris 3/2 = 1 + 1/2."},
+  {id:"f-pizza",type:"blague",themes:["partie"],texte:"— Je coupe ta pizza en 6 ou en 8 parts ? — En 6, s’il te plaît. Je n’aurai jamais assez faim pour en manger 8 !",reponse:"La pizza est la même : 6 parts de 1/6 ou 8 parts de 1/8, c’est toujours la pizza entière."},
+  {id:"f-moities",type:"blague",themes:["comparer","partie"],texte:"— Ma moitié de gâteau est plus grosse que la tienne ! — Alors ce n’étaient pas des moitiés…"},
+  {id:"f-entente",type:"blague",themes:["calcul","probleme"],texte:"Pourquoi deux fractions ne s’additionnent-elles jamais au hasard ? Parce qu’elles cherchent d’abord un terrain d’entente : un dénominateur commun !"},
+  {id:"f-chameaux",type:"enigme",themes:["probleme","calcul"],texte:"Un marchand laisse 17 chameaux à ses trois enfants : 1/2 pour l’aîné, 1/3 pour le deuxième, 1/9 pour le dernier. Impossible de partager 17 ainsi ! Une voyageuse prête son chameau : avec 18, l’aîné en prend 9, le deuxième 6, le dernier 2… et il en reste un, qu’elle récupère. Comment est-ce possible ?",reponse:"1/2 + 1/3 + 1/9 = 9/18 + 6/18 + 2/18 = 17/18. Les trois parts ne font pas le tout : il restait 1/18 des chameaux non attribué. Avec 18 chameaux, 1/18 représente exactement le chameau prêté."},
+  {id:"f-plus-grand",type:"enigme",themes:["comparer"],texte:"Sans poser de calcul, qui est le plus grand : 3/4 ou 4/5 ?",reponse:"4/5. Il manque 1/4 à 3/4 pour faire 1, et seulement 1/5 à 4/5. Or 1/5 est plus petit que 1/4. On peut vérifier : 3/4 = 15/20 et 4/5 = 16/20."},
+  {id:"f-milieu",type:"enigme",themes:["droite","comparer"],texte:"Quelle fraction est exactement au milieu de 1/4 et de 1/2 sur une droite graduée ?",reponse:"3/8. En huitièmes, 1/4 = 2/8 et 1/2 = 4/8 ; au milieu, on trouve 3/8."},
+  {id:"f-quotient",type:"enigme",themes:["quotient"],texte:"Quel nombre, multiplié par 3, donne 2 ?",reponse:"2/3 : c’est la définition du quotient de 2 par 3. On vérifie : 3 × 2/3 = 2."},
+];
+const SURPRISES=[...SURPRISES_APPLET,...SURPRISES_COMMUNES];
+const idsSurprises=new Set(SURPRISES.map(x=>x.id));
+const titresSurprise={blague:"Blague",savais:"Le savais-tu ?",enigme:"Énigme"};
+const iconesSurprise={blague:"😄",savais:"💡",enigme:"🧩"};
+// Espaces insécables : pas de « ! », de « € » ou de « 000 » seul en début de ligne.
+const typo=t=>t.replace(/ ([:;!?»])/g," $1").replace(/« /g,"« ").replace(/(\d) (?=\d{3}\b)/g,"$1 ").replace(/(\d) (?=(°C|€|%|mm|cm|dm|km|m|g|kg|L|ans|jours|fois|millions|milliards)\b|[€%]|°C)/g,"$1 ");
 
 function tirerQuestion(mode,niveau,graine,themeImpose=null,sousType=null){
   const hasardHabituel=hasard;
@@ -1257,7 +1311,7 @@ $("themeMobile").replaceChildren(...boutonsTheme.map(b=>new Option(b.textContent
 
 function progressionInitiale(bonusRapide=false){
   return {
-    points:0,justes:0,total:0,jokers:1,bonusRapide,mode:"melange",questionOuverte:null,reprise:null,repriseType:null,
+    points:0,justes:0,total:0,jokers:1,bonusRapide,mode:"melange",questionOuverte:null,reprise:null,repriseType:null,carnet:[],secheresse:0,
     themes:Object.fromEntries(["melange",...Object.keys(gens)].map(nom=>[nom,{niveau:0,serie:0,coupes:[false,false,false],etoiles:0}]))
   };
 }
@@ -1270,7 +1324,8 @@ function ouvrirProgression(){
     if(typeof sauvegarde.mode==="string"&&Object.hasOwn(initial.themes,sauvegarde.mode)) initial.mode=sauvegarde.mode;
     if(typeof sauvegarde.reprise==="string"&&Object.hasOwn(gens,sauvegarde.reprise)) initial.reprise=sauvegarde.reprise;
     if(typesProbleme.includes(sauvegarde.repriseType)) initial.repriseType=sauvegarde.repriseType;
-    for(const champ of ["points","justes","total","jokers"]){
+    if(Array.isArray(sauvegarde.carnet)) initial.carnet=[...new Set(sauvegarde.carnet.filter(id=>typeof id==="string"&&idsSurprises.has(id)))];
+    for(const champ of ["points","justes","total","jokers","secheresse"]){
       if(Number.isSafeInteger(sauvegarde[champ])&&sauvegarde[champ]>=0) initial[champ]=sauvegarde[champ];
     }
     for(const [nom,suivi] of Object.entries(initial.themes)){
@@ -1396,8 +1451,45 @@ function maj(){
   blocEtoiles.hidden=!gagnees[2];
   blocEtoiles.classList.toggle("gagnee",etoiles>0);
   $("texteEtoiles").textContent=etoiles>0?`${etoiles} ${etoiles>1?"étoiles":"étoile"} d’or`:"Étoile d’or\u00A0: 10 de suite en Défi";
+  majCarnet();
+}
+function majCarnet(){
+  $("nCarnet").textContent=partie.carnet.length;
+  $("totalCarnet").textContent=SURPRISES.length;
+  if(!$("carnet").open) return;
+  const vues=SURPRISES.filter(x=>partie.carnet.includes(x.id));
+  $("listeCarnet").innerHTML=vues.length?vues.map(x=>`<li><span aria-hidden="true">${iconesSurprise[x.type]}</span> <b>${titresSurprise[x.type]}</b> ${typo(x.texte)}${x.reponse?`<details><summary>Voir la réponse</summary>${typo(x.reponse)}</details>`:""}</li>`).join("")
+    :"<li>Ton carnet est vide pour l’instant. Les surprises arrivent au fil des bonnes réponses.</li>";
+}
+// Carte surprise : une découverte du carnet, de préférence liée au thème de la question.
+function carteSurprise(){
+  const inedites=SURPRISES.filter(x=>!partie.carnet.includes(x.id));
+  const pool=inedites.length?inedites:SURPRISES;
+  const duTheme=pool.filter(x=>x.themes?.includes(themeQuestion));
+  const candidates=duTheme.length&&Math.random()<0.7?duTheme:pool;
+  const x=candidates[Math.floor(Math.random()*candidates.length)];
+  const neuve=!partie.carnet.includes(x.id);
+  if(neuve) partie.carnet.push(x.id);
+  const complet=neuve&&partie.carnet.length===SURPRISES.length;
+  const note=complet?"Bravo, ton carnet est complet !":neuve?`Nouvelle découverte pour ton carnet : ${partie.carnet.length} / ${SURPRISES.length}`:"Déjà dans ton carnet.";
+  return `<div class="surprise" data-type="${x.type}"><div class="titre-surprise"><span aria-hidden="true">🎁</span> Surprise · ${titresSurprise[x.type]}</div><p>${typo(x.texte)}</p>${x.reponse?`<details><summary>Voir la réponse</summary><p>${typo(x.reponse)}</p></details>`:""}<div class="note-carnet">${note}</div></div>`;
+}
+// Surprise : au hasard, à coup sûr après 6 questions sans récompense, et avec chaque étoile d'or.
+function ajouterSurprise(texte,recompense,etoile=false){
+  if(recompense) partie.secheresse=0; else partie.secheresse++;
+  if(etoile||!recompense&&(partie.secheresse>=seuilSurpriseGarantie||Math.random()<chanceSurprise)){
+    partie.secheresse=0;
+    return texte+carteSurprise();
+  }
+  return texte;
 }
 function resultatJuste(){
+  const s=suivi();
+  if(!vueMethode&&(s.serie+1)%taillePalier===0) return ajouterSurprise(resultatJusteSansSurprise(),true,
+    s.coupes[s.niveau]&&s.niveau===nomsNiveaux.length-1&&s.serie+1>taillePalier);
+  return ajouterSurprise(resultatJusteSansSurprise(),false);
+}
+function resultatJusteSansSurprise(){
   const s=suivi();
   const niveau=s.niveau;
   const gain=vueMethode?0:pointsParNiveau[niveau];
@@ -1436,7 +1528,7 @@ function resultatJuste(){
   animer($("progression"),[{opacity:.64},{opacity:1}],330);
   if(etoile) return texte+`<div class="palier celebration-coupe celebration-etoile" data-coupe-gagnee="Or">
     <span class="coupe-animee" aria-hidden="true">⭐</span>
-    <div><strong>Étoile d’or gagnée&#8239;!</strong><span class="suite-coupe">${serieAtteinte} bonnes réponses de suite sans aide au niveau Défi. Tu as ${s.etoiles} ${s.etoiles>1?"étoiles":"étoile"} d’or dans ce thème. ${suite}</span></div>
+    <div><strong>Étoile d’or gagnée&#8239;!</strong><span class="suite-coupe">${serieAtteinte} bonnes réponses de suite sans aide au niveau Défi. Tu as ${s.etoiles} ${s.etoiles>1?"étoiles":"étoile"} d’or dans ce thème. ${suite} Une surprise t’attend dessous.</span></div>
   </div>`;
   if(!coupeNouvelle) return texte+`<div class="palier">${serieAtteinte} bonnes réponses de suite sans aide ! ${suite}</div>`;
   const nom=nomsCoupes[niveau];
@@ -1468,6 +1560,7 @@ function verifier(){
     $("retour").innerHTML=resultatJuste()+(r.msg?" "+r.msg:"");
   } else {
     suivi().serie=0;
+    partie.secheresse++;
     partie.reprise=themeQuestion;
     partie.repriseType=themeQuestion==="probleme"?courant.type??null:null;
     $("retour").innerHTML='<span class="faux">À reprendre.</span> '+(r.msg||pistes[themeQuestion])+'<div class="aide-passage">La prochaine question sera du même type.</div>';
@@ -1537,7 +1630,8 @@ $("bRepartir").addEventListener("click",()=>{
 });
 dialogueRepartir.addEventListener("close",()=>{
   if(dialogueRepartir.returnValue==="effacer"){
-    Object.assign(partie,progressionInitiale(partie.bonusRapide));
+    const {carnet}=partie;
+    Object.assign(partie,progressionInitiale(partie.bonusRapide),{carnet});
     nouvelle();
     $("retour").textContent="Tu repars de zéro.";
     $("theme").focus();
@@ -1545,6 +1639,7 @@ dialogueRepartir.addEventListener("close",()=>{
     $("bRepartir").focus();
   }
 });
+$("carnet").addEventListener("toggle",majCarnet);
 $("bValider").addEventListener("click",verifier);
 $("bMethode").addEventListener("click",montrerMethode);
 $("bJoker").addEventListener("click",()=>{
