@@ -110,6 +110,7 @@
   .consigne{font-size:1.05rem;margin:0 0 14px}
   .ligne{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:1.25rem;margin:6px 0}
   .fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px;line-height:1.15}
+  .fr>span{align-self:stretch;text-align:center} /* le trait couvre le plus long des deux termes */
   .fr>span:first-child{padding:0 3px}
   .fr>span:last-child{border-top:2px solid currentColor;padding:0 3px}
   .fr input{margin:2px 0}
@@ -264,7 +265,7 @@
 <p class="aide">Chaque thème a son niveau, sa série et ses trois coupes ; « Tout mélanger » a aussi les siens. Les médailles 🥉🥈🥇 à côté d’un thème montrent les coupes déjà gagnées, et ⭐ les étoiles d’or.</p>
 <p class="aide">Pour une fraction, saisis le numérateur en haut et le dénominateur en bas. Une fraction égale au résultat est acceptée. Simplifier reste facultatif. Lorsqu’un dénominateur est donné, complète la case du numérateur. Dans une case de saisie, la touche Entrée vérifie la réponse.</p>
 
-<footer class="aide"><span id="version">Version du 8 décembre 2026 · 2026120819</span></footer>
+<footer class="aide"><span id="version">Version du 9 décembre 2026 · 2026120925</span></footer>
 
 <script>
 "use strict";
@@ -878,8 +879,8 @@ function pbResteQuantite(niveau){
       <div class="ligne">1. ${fs[0]} + ${fs[1]} ${b===d?"":`= ${fr(A,L)} + ${fr(C,L)}`} = ${fr(S,L)}</div>
       <div class="ligne">${fr(L,L)} − ${fr(S,L)} = ${fr(R,L)}</div>
       ${noteSimplification(R,L)}
-      <p>2. Une part, c’est-à-dire ${fr(1,L)} de ${avecUnite(N)}, vaut ${avecUnite(k)}, car ${L} × ${k} = ${N}.</p>
-      <p>${R===1?`Il reste une part : ${avecUnite(k)}.`:`Il reste ${R} parts : ${R} × ${k} = ${avecUnite(reste)}.`}</p>`};
+      <p>2. Une part, c’est-à-dire ${fr(1,L)} de ${avecUnite(N)}, vaut ${avecUnite(k)}, car ${L} × ${avecUnite(k)} = ${avecUnite(N)}.</p>
+      <p>${R===1?`Il reste une part : ${avecUnite(k)}.`:`Il reste ${R} parts : ${R} × ${avecUnite(k)} = ${avecUnite(reste)}.`}</p>`};
 }
 
 // 3. Comparer deux fractions d'un même tout, puis calculer l'écart.
