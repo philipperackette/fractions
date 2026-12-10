@@ -108,7 +108,8 @@
   .panneau{background:#fff;border:1.5px solid var(--trait);border-radius:12px;padding:16px}
   .theme{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ocre);font-weight:700;margin:0 0 6px}
   .consigne{font-size:1.05rem;margin:0 0 14px}
-  .ligne{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:1.25rem;margin:6px 0}
+  .mesure{display:inline-flex;align-items:center;white-space:nowrap}
+.ligne{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:1.25rem;margin:6px 0}
   .fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px;line-height:1.15}
   .fr>span{align-self:stretch;text-align:center} /* le trait couvre le plus long des deux termes */
   .fr>span:first-child{padding:0 3px}
@@ -265,7 +266,7 @@
 <p class="aide">Chaque thème a son niveau, sa série et ses trois coupes ; « Tout mélanger » a aussi les siens. Les médailles 🥉🥈🥇 à côté d’un thème montrent les coupes déjà gagnées, et ⭐ les étoiles d’or.</p>
 <p class="aide">Pour une fraction, saisis le numérateur en haut et le dénominateur en bas. Une fraction égale au résultat est acceptée. Simplifier reste facultatif. Lorsqu’un dénominateur est donné, complète la case du numérateur. Dans une case de saisie, la touche Entrée vérifie la réponse.</p>
 
-<footer class="aide"><span id="version">Version du 9 décembre 2026 · 2026120925</span></footer>
+<footer class="aide"><span id="version">Version du 10 décembre 2026 · 2026121002</span></footer>
 
 <script>
 "use strict";
@@ -279,16 +280,23 @@ function fr(n, d, numerateurEditable = false) {
   const libelle = numerateurEditable ? "" : ` role="math" aria-label="${n} sur ${d}"`;
   return `<span class="fr"${libelle}><span>${n}</span><span>${d}</span></span>`;
 }
-const champ = (id, label, denominateur = false) =>
-  `<input type="text" inputmode="numeric" autocomplete="off" id="${id}" aria-label="${label}"${denominateur ? " data-denominateur" : ""}>`;
+const champ = (id, label, {denominateur = false, pourcentage = false} = {}) =>
+  `<input type="text" inputmode="${pourcentage ? "decimal" : "numeric"}" autocomplete="off" id="${id}" aria-label="${label}"${denominateur ? " data-denominateur" : ""}${pourcentage ? " data-pourcentage" : ""}>`;
 const frChamp = (idn, idd, precision = "") =>
-  `<span class="fr"><span>${champ(idn, "numérateur" + precision)}</span><span>${champ(idd, "dénominateur" + precision, true)}</span></span>`;
+  `<span class="fr"><span>${champ(idn, "numérateur" + precision)}</span><span>${champ(idd, "dénominateur" + precision, {denominateur:true})}</span></span>`;
 
 function lire(id) {
   const texte = document.getElementById(id)?.value.trim();
   if (!texte || !/^\d+$/.test(texte)) return NaN;
   const valeur = Number(texte);
   return Number.isSafeInteger(valeur) ? valeur : NaN;
+}
+
+function lirePourcentage(texte) {
+  const lu = texte?.trim().match(/^(\d+)(?:[,.](\d+))?$/);
+  if (!lu || lu[0].length > 32) return null;
+  const decimals = lu[2] || "";
+  return {numerateur:BigInt(lu[1] + decimals), denominateur:10n ** BigInt(decimals.length)};
 }
 
 function erreurSaisie() {
@@ -299,6 +307,10 @@ function erreurSaisie() {
   for (const champ of zone.querySelectorAll("input")) {
     const texte = champ.value.trim();
     if (!texte) return "Complète toutes les cases.";
+    if (champ.hasAttribute("data-pourcentage")) {
+      if (!lirePourcentage(texte)) return "Saisis le nombre avant le symbole %, avec une virgule si nécessaire.";
+      continue;
+    }
     if (!/^\d+$/.test(texte)) return "Saisis un nombre entier positif ou nul, sans virgule.";
     if (!Number.isSafeInteger(Number(texte))) return "Ce nombre est trop grand. Essaie une écriture plus courte.";
     if (champ.hasAttribute("data-denominateur") && Number(texte) === 0) {
@@ -831,7 +843,7 @@ const contextesQuantite=[
   {min:120,max:720,unite:"€",enonce:(N,f)=>`Pour un voyage, une famille dispose de ${N}&nbsp;€. Le transport coûte ${f[0]} de cette somme et l’hébergement ${f[1]}.`,
    q1:"Quelle fraction de la somme reste-t-il pour les autres dépenses ?",q2:"Quelle somme reste-t-il pour les autres dépenses ?",
    fait:"à la somme déjà dépensée",faitFraction:"la fraction de la somme déjà dépensée"},
-  {min:48,max:180,unite:"élèves",enonce:(N,f)=>`Un collège compte ${N} élèves de 5e. Parmi eux, ${f[0]} étudient l’allemand et ${f[1]} l’espagnol. Les autres étudient l’italien.`,
+  {min:48,max:180,unite:"élèves",enonce:(N,f)=>`Un collège compte ${N} élèves de 5e. Chacun étudie une seule de ces trois langues : ${f[0]} étudient l’allemand, ${f[1]} l’espagnol et les autres l’italien.`,
    q1:"Quelle fraction des élèves de 5e étudie l’italien ?",q2:"Combien d’élèves de 5e étudient l’italien ?",
    fait:"au nombre d’élèves qui étudient l’allemand ou l’espagnol",faitFraction:"la fraction des élèves qui étudient l’allemand ou l’espagnol"}
 ];
@@ -1021,11 +1033,12 @@ function pbProportion(niveau){
   return {reponse:`<span>1. ${fr(k,N)}${q!==N?` = ${fr(p,q)}`:""}</span> <span>2. ${pourcentage}&nbsp;%</span>`,
     html:`<p class="consigne">${ctx.enonce(k,N)}</p>
       <div class="ligne ligne-probleme">1. Écrire la proportion ${ctx.objet} sous forme d’une fraction. &nbsp;${frChamp("rN","rD"," de la question 1")}</div>
-      <div class="ligne ligne-probleme">2. Écrire cette proportion sous forme d’un pourcentage. &nbsp;${champ("sQ","pourcentage de la question 2")}&nbsp;%</div>`,
+      <div class="ligne ligne-probleme">2. Écrire cette proportion sous forme d’un pourcentage. &nbsp;${champ("sQ","pourcentage de la question 2",{pourcentage:true})}&nbsp;%</div>`,
     corriger(){
-      const N1=lire("rN"),D1=lire("rD"),x=lire("sQ");
-      if([N1,D1,x].some(isNaN)||D1===0) return null;
-      const ok1=egal(N1,D1,k,N), ok2=x===pourcentage;
+      const N1=lire("rN"),D1=lire("rD"),x=lirePourcentage(document.getElementById("sQ")?.value);
+      if([N1,D1].some(isNaN)||D1===0||x===null) return null;
+      const concorde=(n,d=1)=>egal(x.numerateur,x.denominateur,n,d);
+      const ok1=egal(N1,D1,k,N), ok2=concorde(pourcentage);
       if(ok1&&ok2) return (N1===p&&D1===q)||(N1===k&&D1===N)?{ok:true}:{ok:true,msg:`Ta fraction est égale à ${fr(k,N)}.`};
       const msgs=[];
       if(!ok1){
@@ -1034,9 +1047,9 @@ function pbProportion(niveau){
         else msgs.push(`En question 1, écris la partie sur le tout : ${k} sur ${N}.`);
       }
       if(!ok2){
-        if(x===k&&k!==pourcentage) msgs.push("En question 2, un pourcentage est une fraction de dénominateur 100. Écris d’abord la proportion avec le dénominateur 100.");
-        else if(x===100-pourcentage) msgs.push(`En question 2, ${x}&nbsp;% est la proportion ${ctx.autresDe}.`);
-        else if(!ok1&&D1>0&&(100*N1)%D1===0&&x===100*N1/D1) msgs.push("La question 2 est juste à partir de ta réponse 1. Reprends la question 1.");
+        if(concorde(k)&&k!==pourcentage) msgs.push("En question 2, un pourcentage est une fraction de dénominateur 100. Écris d’abord la proportion avec le dénominateur 100.");
+        else if(concorde(100-pourcentage)) msgs.push(`En question 2, ${100-pourcentage}&nbsp;% est la proportion ${ctx.autresDe}.`);
+        else if(!ok1&&concorde(100n*BigInt(N1),D1)) msgs.push("La question 2 est juste à partir de ta réponse 1. Reprends la question 1.");
         else msgs.push(`En question 2, simplifie la fraction si besoin, puis écris une fraction égale de dénominateur 100.`);
       }
       if(ok1) msgs.unshift("Question 1 juste.");
@@ -1189,9 +1202,11 @@ function pbDepassement(niveau){
   const [a,c]=choix(possibles), A=a*L/b, C=c*L/d, S=A+C, e=Math.floor(S/L), r=S-e*L;
   const ctx=choix(contextesDepassement.filter(x=>x.accepte(ds)));
   const fs=[fr(a,b),fr(c,d)], u=ctx.unite;
+  const mesure=expression=>`<span class="mesure">${expression}&nbsp;${u}</span>`;
+  const mixte=(n,d)=>mesure(`(${e} + ${fr(n,d)})`);
   const [rn,rd]=irreductible(r,L);
   const schema=(e+1)*L<=24?`<figure class="schema-fractions"><figcaption>Les hachures couvrent ${e} ${e===1?"unité entière":"unités entières"} et ${r} ${r===1?"part":"parts"} sur ${L} dans l’unité suivante.</figcaption>${bandeFraction(S,L,{unites:e+1})}</figure>`:"";
-  return {reponse:`(${e} + ${fr(rn,rd)})&nbsp;${u}`,
+  return {reponse:mixte(rn,rd),
     html:`<p class="consigne">${ctx.enonce(fs)} ${ctx.q}</p>
       <p class="consigne">Écrire le résultat sous la forme « entier + fraction inférieure à 1 ».</p>
       <div class="ligne">( ${champ("rE","entier")} + ${frChamp("rN","rD")} ) ${u}</div>`,
@@ -1210,10 +1225,11 @@ function pbDepassement(niveau){
         :pistesProbleme.depassement};
     },
     essai:{saisie:[e,r,L].map(String),pieges:[{saisie:["0",String(S),String(L)],msg:"strictement inférieure"}]},
-    methode:`<div class="ligne">${fs[0]} + ${fs[1]} ${b===d?"":`= ${fr(A,L)} + ${fr(C,L)}`} = ${fr(S,L)}</div>
+    methode:`<div class="ligne">${mesure(fs[0])} + ${mesure(fs[1])} ${b===d?"":`= ${mesure(fr(A,L))} + ${mesure(fr(C,L))}`} = ${mesure(fr(S,L))}</div>
       ${schema}
-      <div class="ligne">${S} = ${e} × ${L} + ${r}, donc ${fr(S,L)} = ${e} + ${fr(r,L)}</div>
-      <p>On vérifie que ${fr(r,L)} est inférieure à 1 : ${r} &lt; ${L}.${rd!==L?` Simplification facultative : ${fr(r,L)} = ${fr(rn,rd)}.`:""}</p>`};
+      <p>On regroupe les ${S} parts : ${S} = ${e} × ${L} + ${r}.</p>
+      <div class="ligne">${mesure(fr(S,L))} = ${mixte(r,L)}${rd!==L?` = ${mixte(rn,rd)}`:""}</div>
+      <p>La fraction ${fr(r,L)} est inférieure à 1 car ${r} &lt; ${L}.${rd!==L?" La simplification reste facultative.":""}</p>`};
 }
 
 const generateursProbleme={complement:pbComplement,resteQuantite:pbResteQuantite,ecart:pbEcart,objectif:pbObjectif,
@@ -1350,7 +1366,16 @@ function ouvrirProgression(){
     const theme=typeof question?.theme==="string"&&Object.hasOwn(gens,question.theme)?question.theme:null;
     const sousType=theme==="probleme"&&typesProbleme.includes(question?.sousType)?question.sousType:null;
     // Une question de la révision 3 reste valable si elle ne tombe pas sur un problème.
-    const forme=question?.mode===initial.mode&&question.niveau===progression.niveau
+    const sauvegardeCorrection=question?.correction;
+    const correction=question?.revision===revisionTirage&&["juste","faux","joker"].includes(sauvegardeCorrection?.etat)
+      ?{etat:sauvegardeCorrection.etat,gain:Number.isInteger(sauvegardeCorrection.gain)
+        &&sauvegardeCorrection.gain>=0&&sauvegardeCorrection.gain<=Math.max(...pointsParNiveau)+pointsBonus
+        ?sauvegardeCorrection.gain:0}
+      :null;
+    const niveauValide=Number.isInteger(question?.niveau)&&nomsNiveaux[question.niveau]
+      &&(question.niveau===progression.niveau
+        ||correction?.etat==="juste"&&question.niveau+1===progression.niveau);
+    const forme=question?.mode===initial.mode&&niveauValide
         &&Number.isInteger(question.graine)&&question.graine>=0&&question.graine<2**32
         &&Number.isSafeInteger(question.depuis)&&question.depuis>0;
     const revisionValable=forme&&(question.revision===revisionTirage||question.revision===3&&(()=>{
@@ -1360,10 +1385,10 @@ function ouvrirProgression(){
       initial.questionOuverte={
         revision:revisionTirage,mode:question.mode,niveau:question.niveau,graine:question.graine,
         depuis:question.depuis,methode:question.methode===true,
-        theme,sousType,
+        theme,sousType,correction,
         saisie:Array.isArray(question.saisie)?question.saisie.slice(0,6):[]
       };
-      if(initial.questionOuverte.methode) progression.serie=0;
+      if(!correction&&initial.questionOuverte.methode) progression.serie=0;
     } else if(forme&&question.revision===3) {
       // Problème ouvert avant la mise à jour du 8/12 : son énoncé a changé. Nouvelle question, série conservée.
     } else if(sauvegarde.questionEnCours===true||question) {
@@ -1407,7 +1432,7 @@ function nouvelle(placerFocus = false){
   afficherQuestion(placerFocus);
 }
 function afficherQuestion(placerFocus=false){
-  const {methode,saisie}=partie.questionOuverte;
+  const {methode,saisie,correction}=partie.questionOuverte;
   repondu=false;
   vueMethode=methode;
   recentes.push(courant.html);
@@ -1431,6 +1456,11 @@ function afficherQuestion(placerFocus=false){
   $("bValider").textContent="Vérifier";
   $("bNouveau").hidden=false;
   $("aidePassage").hidden=false;
+  if(correction){
+    afficherCorrectionSauvegardee(correction);
+    terminerQuestion(correction,false);
+    return;
+  }
   maj();
   sauvegarderProgression();
   animer($("question"),[{opacity:.4,transform:"translateY(4px)"},{opacity:1,transform:"translateY(0)"}],180);
@@ -1558,6 +1588,26 @@ function resultatJusteSansSurprise(){
     <div><strong>Coupe ${nom} gagnée&#8239;!</strong><span class="suite-coupe">Thème « ${libelles[partie.mode]} ». ${suite}</span></div>
   </div>`;
 }
+function texteErreur(r){
+  return '<span class="faux">À reprendre.</span> '+(r?.msg||pistes[themeQuestion])
+    +'<div class="aide-passage">La prochaine question sera du même type.</div>';
+}
+function texteJoker(){
+  return '<div class="gain">Joker utilisé. Ta série est conservée.</div><div class="ligne"><b>Réponse</b> '
+    +courant.reponse+'</div>';
+}
+function afficherCorrectionSauvegardee({etat,gain}){
+  if(etat==="joker"){
+    $("retour").innerHTML=texteJoker();
+    return;
+  }
+  const r=erreurSaisie()?null:courant.corriger();
+  const points=gain?` <span class="gain">+${gain} points</span>`:"";
+  $("retour").innerHTML=etat==="juste"
+    ?'<span class="juste">Bien joué, c’est juste !</span>'+points+(r?.ok&&r.msg?" "+r.msg:"")
+    :texteErreur(r);
+}
+
 let instantCorrection=0;
 function verifier(){
   if(!courant)return;
@@ -1575,7 +1625,9 @@ function verifier(){
   }
   const r=courant.corriger();
   if(r===null){$("retour").innerHTML='<span class="faux">Complète toutes les cases avec des nombres entiers.</span>';return;}
+  partie.questionOuverte.saisie=saisieCourante();
   repondu=true;instantCorrection=Date.now();
+  const pointsAvant=partie.points;
   partie.total++;
   if(r.ok){
     $("retour").innerHTML=resultatJuste()+(r.msg?" "+r.msg:"");
@@ -1584,39 +1636,44 @@ function verifier(){
     partie.secheresse++;
     partie.reprise=themeQuestion;
     partie.repriseType=themeQuestion==="probleme"?courant.type??null:null;
-    $("retour").innerHTML='<span class="faux">À reprendre.</span> '+(r.msg||pistes[themeQuestion])+'<div class="aide-passage">La prochaine question sera du même type.</div>';
-    montrerMethode();
+    $("retour").innerHTML=texteErreur(r);
   }
-  terminerQuestion();
+  terminerQuestion({etat:r.ok?"juste":"faux",gain:partie.points-pointsAvant});
 }
 
-function terminerQuestion(){
+function terminerQuestion(correction, animerRetour=true){
   repondu=true;
-  partie.questionOuverte=null;
+  partie.questionOuverte.correction=correction;
+  if(correction.etat!=="juste") afficherMethode();
   $("question").querySelectorAll("input,select").forEach(e=>e.disabled=true);
   $("bValider").textContent="Question suivante";
   $("bNouveau").hidden=true;
   $("aidePassage").hidden=true;
-  $("bValider").focus();
-  $("retour").querySelector(".celebration-coupe")?.scrollIntoView({block:"nearest"});
   maj();
   sauvegarderProgression();
-  animer($("retour"),[{opacity:.52,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],190);
+  if(animerRetour){
+    $("bValider").focus();
+    $("retour").querySelector(".celebration-coupe")?.scrollIntoView({block:"nearest"});
+    animer($("retour"),[{opacity:.52,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],190);
+  }
+}
+function afficherMethode(){
+  partie.questionOuverte.methode=true;
+  $("zoneMethode").innerHTML='<div class="methode">'+courant.methode+'</div>';
 }
 function montrerMethode(){
   if(!courant)return;
   if(!repondu){
     vueMethode=true;
-    partie.questionOuverte.methode=true;
     suivi().serie=0;
     maj();
-    sauvegarderProgression();
   }
-  $("zoneMethode").innerHTML='<div class="methode">'+courant.methode+'</div>';
+  afficherMethode();
+  sauvegarderProgression();
 }
 
 function abandonnerQuestion(){
-  if(!partie.questionOuverte||suivi().serie===0) return false;
+  if(!partie.questionOuverte||repondu||suivi().serie===0) return false;
   suivi().serie=0;
   return true;
 }
@@ -1666,18 +1723,18 @@ $("bJoker").addEventListener("click",()=>{
   if(!courant||repondu||vueMethode||partie.jokers===0) return;
   partie.jokers--;
   instantCorrection=Date.now();
-  $("retour").innerHTML='<div class="gain">Joker utilisé. Ta série est conservée.</div><div class="ligne"><b>Réponse</b> '+courant.reponse+'</div>';
-  terminerQuestion();
-  montrerMethode();
+  $("retour").innerHTML=texteJoker();
+  terminerQuestion({etat:"joker",gain:0});
 });
 $("bNouveau").addEventListener("click",()=>{
   const interruption=abandonnerQuestion();
   nouvelle(true);
   if(interruption) $("retour").textContent="Tu as passé la question. Une nouvelle série commence.";
 });
+const saisieCourante=()=>[...$("question").querySelectorAll("input,select")].map(champ=>champ.value.slice(0,32));
 const memoriserSaisie=()=>{
-  if(!partie.questionOuverte) return;
-  partie.questionOuverte.saisie=[...$("question").querySelectorAll("input,select")].map(champ=>champ.value.slice(0,32));
+  if(!partie.questionOuverte||repondu) return;
+  partie.questionOuverte.saisie=saisieCourante();
   sauvegarderProgression();
 };
 $("question").addEventListener("input",memoriserSaisie);
